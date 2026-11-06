@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -128,7 +127,7 @@ func TestSyncModemSMSKeepsMultipartWithDecodeFailure(t *testing.T) {
 	}
 }
 
-func TestSMSDiagnosticsRequiresAuthentication(t *testing.T) {
+func TestSMSDiagnosticsRoute(t *testing.T) {
 	app := newTestApplication(t)
 	server := app.server.Config.Handler.(*Server)
 	if err := server.store.SaveSMSRawRecord(context.Background(), store.SMSRawRecord{
@@ -136,21 +135,7 @@ func TestSMSDiagnosticsRequiresAuthentication(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	response, err := app.client.Get(app.server.URL + "/api/sms/diagnostics")
-	if err != nil {
-		t.Fatal(err)
-	}
-	unauthenticated, _ := io.ReadAll(response.Body)
-	response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized || strings.Contains(string(unauthenticated), "AABB") {
-		t.Fatalf("unauthenticated diagnostic response: %d %s", response.StatusCode, unauthenticated)
-	}
-	response, err = app.client.Post(app.server.URL+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"correct-password"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	response.Body.Close()
-	response, err = app.client.Get(app.server.URL + "/api/sms/diagnostics?device_id=ec20&limit=1")
+	response, err := app.client.Get(app.server.URL + "/api/sms/diagnostics?device_id=ec20&limit=1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +147,7 @@ func TestSMSDiagnosticsRequiresAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	if response.StatusCode != http.StatusOK || response.Header.Get("Cache-Control") != "no-store" || len(result.Data) != 1 || result.Data[0].RawPDU != "AABB" {
-		t.Fatalf("authenticated diagnostics: status=%d data=%#v", response.StatusCode, result.Data)
+		t.Fatalf("diagnostics: status=%d data=%#v", response.StatusCode, result.Data)
 	}
 	filtered := httptest.NewRecorder()
 	server.handleSMSDiagnostics(filtered, httptest.NewRequest(http.MethodGet, "/api/sms/diagnostics?device_id=other", nil))

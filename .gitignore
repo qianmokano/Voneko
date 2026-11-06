@@ -4,8 +4,6 @@
 /build/
 /release.py
 /build/vocat
-/build/vocat-linux-amd64
-/build/vocat-linux-amd64.exe
 *.exe
 *.dll
 *.so
@@ -20,12 +18,10 @@ vc.jar
 .env.*
 !.env.example
 
-# ---- Frontend build products ----
-web/dist/
-web/build/
-web/node_modules/
-web/test-results/
-web/playwright-report/
+# ---- Xcode ----
+macos/**/xcuserdata/
+macos/**/DerivedData/
+macos/build/
 
 # ---- Go build ----
 *.test
