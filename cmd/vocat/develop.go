@@ -34,14 +34,8 @@ func runDevelop(args []string, logger *slog.Logger) error {
 		return fmt.Errorf(`vocat develop: invalid argument %q (expected "on" or "off")`, args[0])
 	}
 
-	// Match the menu's env resolution. An operator runs `vocat develop` on the
-	// host where the shell has not sourced /etc/vocat/env (a systemd
-	// EnvironmentFile, not a shell rc) and VOCAT_DATABASE_PATH is unset, so
-	// config.Load() would otherwise resolve a CWD-relative ./data/vocat.db — a
-	// different database than /opt/vocat/data/vocat.db the service reads. The
-	// flag would then be written to a DB the service never opens, silently.
-	loadMenuEnv()
-
+	// config.Load() resolves the same per-user database the LaunchAgent daemon
+	// opens (~/Library/Application Support/VoCat/vocat.db).
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)

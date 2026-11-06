@@ -39,12 +39,16 @@ func TestMigrationFromAuthenticationSchema(t *testing.T) {
 	}
 
 	database := openTestStore(t, path)
-	admin, err := database.CurrentAdmin(ctx)
-	if err != nil {
-		t.Fatalf("legacy admin missing after migration: %v", err)
-	}
-	if admin.Username != "legacy-admin" || !bytes.Equal(admin.PasswordHash, []byte{1, 2}) {
-		t.Fatalf("legacy admin changed during migration: %+v", admin)
+	for _, table := range []string{"admins", "sessions", "api_tokens", "sso_bindings", "sso_flows"} {
+		var count int
+		if err := database.db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table,
+		).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count != 0 {
+			t.Fatalf("credential table %s survived migration", table)
+		}
 	}
 	var version int
 	if err := database.db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version); err != nil {

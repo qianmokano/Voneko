@@ -14,7 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 30
+const schemaVersion = 31
 
 var ErrNotFound = errors.New("store: not found")
 
@@ -28,25 +28,6 @@ type Store struct {
 	startupSMSID  int64 // see StartupSMSMessageID
 	smsInsertedMu sync.Mutex
 	smsInserted   chan struct{} // see SMSInserted
-}
-
-type Admin struct {
-	ID           int64
-	Username     string
-	PasswordHash []byte
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
-
-type Session struct {
-	TokenHash     []byte
-	CSRFHash      []byte
-	ExpiresAt     time.Time
-	CreatedAt     time.Time
-	LoginMethod   string
-	SSOBindingID  string
-	SecureCookies bool
-	Admin         Admin
 }
 
 // Open creates the parent directory, opens SQLite, applies safety pragmas and
@@ -89,9 +70,6 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		}
 	}
 	s := &Store{db: db}
-	if err := s.DeleteExpiredSSOFlows(ctx, time.Now()); err != nil {
-		return closeOnError(err)
-	}
 	// Captured before this process can save an SMS; see StartupSMSMessageID.
 	if s.startupSMSID, err = s.LatestSMSMessageID(ctx); err != nil {
 		return closeOnError(err)
@@ -153,6 +131,13 @@ func migrate(ctx context.Context, db *sql.DB) error {
 				if duplicateAdditiveColumn && strings.Contains(strings.ToLower(err.Error()), "duplicate column name") {
 					continue
 				}
+				// Migrations 29/30 alter the credential tables that migration 31
+				// drops. A database whose user_version was rolled back after 31
+				// no longer has them; 31 re-runs and removes whatever was recreated.
+				if (nextVersion == 29 || nextVersion == 30) &&
+					strings.Contains(strings.ToLower(err.Error()), "no such table") {
+					continue
+				}
 				_ = tx.Rollback()
 				return fmt.Errorf("apply sqlite migration %d: %w", nextVersion, err)
 			}
@@ -189,206 +174,6 @@ func (s *Store) Ready(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) CurrentAdmin(ctx context.Context) (Admin, error) {
-	return scanAdmin(s.db.QueryRowContext(ctx, `
-		SELECT id, username, password_hash, created_at, updated_at
-		FROM admins
-		WHERE id = 1
-	`))
-}
-
-func (s *Store) AdminByUsername(ctx context.Context, username string) (Admin, error) {
-	return scanAdmin(s.db.QueryRowContext(ctx, `
-		SELECT id, username, password_hash, created_at, updated_at
-		FROM admins
-		WHERE username = ?
-	`, username))
-}
-
 type rowScanner interface {
 	Scan(dest ...any) error
-}
-
-func scanAdmin(row rowScanner) (Admin, error) {
-	var admin Admin
-	var createdAt int64
-	var updatedAt int64
-	err := row.Scan(
-		&admin.ID,
-		&admin.Username,
-		&admin.PasswordHash,
-		&createdAt,
-		&updatedAt,
-	)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Admin{}, ErrNotFound
-	}
-	if err != nil {
-		return Admin{}, err
-	}
-	admin.CreatedAt = time.Unix(createdAt, 0).UTC()
-	admin.UpdatedAt = time.Unix(updatedAt, 0).UTC()
-	return admin, nil
-}
-
-// SetAdmin inserts or replaces the single configured administrator and
-// atomically revokes all existing sessions and API tokens.
-func (s *Store) SetAdmin(ctx context.Context, username string, passwordHash []byte) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin admin update: %w", err)
-	}
-	defer tx.Rollback()
-
-	now := time.Now().UTC().Unix()
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO admins (id, username, password_hash, created_at, updated_at)
-		VALUES (1, ?, ?, ?, ?)
-		ON CONFLICT(id) DO UPDATE SET
-			username = excluded.username,
-			password_hash = excluded.password_hash,
-			updated_at = excluded.updated_at
-	`, username, passwordHash, now, now)
-	if err != nil {
-		return fmt.Errorf("set admin: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions"); err != nil {
-		return fmt.Errorf("revoke sessions after admin update: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM api_tokens"); err != nil {
-		return fmt.Errorf("revoke api tokens after admin update: %w", err)
-	}
-	if err := invalidateSSOAfterAdminUpdate(ctx, tx); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit admin update: %w", err)
-	}
-	return nil
-}
-
-func (s *Store) DeleteAllSessions(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, "DELETE FROM sessions"); err != nil {
-		return fmt.Errorf("delete all sessions: %w", err)
-	}
-	return nil
-}
-
-// CreateSession persists credentials and their cookie transport policy in one insert.
-func (s *Store) CreateSession(
-	ctx context.Context,
-	adminID int64,
-	tokenHash []byte,
-	csrfHash []byte,
-	expiresAt time.Time,
-	secureCookies bool,
-) error {
-	now := time.Now().UTC().Unix()
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO sessions (token_hash, admin_id, csrf_hash, expires_at, created_at, secure_cookies)
-		VALUES (?, ?, ?, ?, ?, ?)
-	`, tokenHash, adminID, csrfHash, expiresAt.UTC().Unix(), now, secureCookies)
-	if err != nil {
-		return fmt.Errorf("create session: %w", err)
-	}
-	return nil
-}
-
-// SessionByTokenHash loads a live session, its login source, and its administrator by credential digest.
-func (s *Store) SessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error) {
-	var session Session
-	var expiresAt int64
-	var createdAt int64
-	var adminCreatedAt int64
-	var adminUpdatedAt int64
-	err := s.db.QueryRowContext(ctx, `
-		SELECT
-			s.token_hash,
-			s.csrf_hash,
-			s.expires_at,
-			s.created_at,
-			s.login_method,
-			COALESCE(s.sso_binding_id, ''),
-			s.secure_cookies,
-			a.id,
-			a.username,
-			a.created_at,
-			a.updated_at
-		FROM sessions s
-		JOIN admins a ON a.id = s.admin_id
-		WHERE s.token_hash = ?
-	`, tokenHash).Scan(
-		&session.TokenHash,
-		&session.CSRFHash,
-		&expiresAt,
-		&createdAt,
-		&session.LoginMethod,
-		&session.SSOBindingID,
-		&session.SecureCookies,
-		&session.Admin.ID,
-		&session.Admin.Username,
-		&adminCreatedAt,
-		&adminUpdatedAt,
-	)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Session{}, ErrNotFound
-	}
-	if err != nil {
-		return Session{}, err
-	}
-	session.ExpiresAt = time.Unix(expiresAt, 0).UTC()
-	session.CreatedAt = time.Unix(createdAt, 0).UTC()
-	session.Admin.CreatedAt = time.Unix(adminCreatedAt, 0).UTC()
-	session.Admin.UpdatedAt = time.Unix(adminUpdatedAt, 0).UTC()
-	return session, nil
-}
-
-// RequireSessionSecureCookies permanently upgrades a live session's cookie policy.
-// Missing request metadata on later requests can never undo this requirement.
-func (s *Store) RequireSessionSecureCookies(ctx context.Context, tokenHash []byte) error {
-	result, err := s.db.ExecContext(ctx, `UPDATE sessions SET secure_cookies = 1 WHERE token_hash = ? AND expires_at > ?`, tokenHash, time.Now().UTC().Unix())
-	if err != nil {
-		return fmt.Errorf("secure session cookies: %w", err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("read secure session update result: %w", err)
-	}
-	if affected == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-func (s *Store) UpdateSessionCSRF(ctx context.Context, tokenHash []byte, csrfHash []byte) error {
-	result, err := s.db.ExecContext(ctx, `
-		UPDATE sessions
-		SET csrf_hash = ?
-		WHERE token_hash = ?
-	`, csrfHash, tokenHash)
-	if err != nil {
-		return fmt.Errorf("update session csrf: %w", err)
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("read session update result: %w", err)
-	}
-	if affected == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
-	if _, err := s.db.ExecContext(ctx, "DELETE FROM sessions WHERE token_hash = ?", tokenHash); err != nil {
-		return fmt.Errorf("delete session: %w", err)
-	}
-	return nil
-}
-
-func (s *Store) DeleteExpiredSessions(ctx context.Context, now time.Time) error {
-	if _, err := s.db.ExecContext(ctx, "DELETE FROM sessions WHERE expires_at <= ?", now.UTC().Unix()); err != nil {
-		return fmt.Errorf("delete expired sessions: %w", err)
-	}
-	return nil
 }
