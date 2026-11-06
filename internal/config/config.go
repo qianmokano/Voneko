@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -14,13 +14,17 @@ import (
 
 const maxConfigBytes = 1 << 20
 
+// maxSocketPathBytes is sizeof(sockaddr_un.sun_path) on macOS (104) minus the
+// terminating NUL byte.
+const maxSocketPathBytes = 103
+
 // Config contains the process-level settings shared by the HTTP and storage
 // layers. Environment variables override values loaded from VOCAT_CONFIG.
 type Config struct {
-	Address             string
+	// SocketPath is the owner-only Unix socket the daemon serves the JSON API,
+	// SSE streams and MCP on. There is no TCP listener and no login layer.
+	SocketPath          string
 	DatabasePath        string
-	SessionTTL          time.Duration
-	SecureCookies       bool
 	ShutdownTimeout     time.Duration
 	MaxRequestBodyBytes int64
 	MCPEnabled          bool
@@ -28,33 +32,52 @@ type Config struct {
 }
 
 type fileConfig struct {
-	Address      *string `json:"address"`
-	DatabasePath *string `json:"database_path"`
-	// Retain the legacy keys only so upgrades do not reject an existing config
-	// file. They are deliberately ignored: administrator credentials are read
-	// exclusively from SQLite.
-	LegacyAdminUsername *string `json:"admin_username"`
-	LegacyAdminPassword *string `json:"admin_password"`
-	SessionTTL          *string `json:"session_ttl"`
-	SecureCookies       *bool   `json:"secure_cookies"`
+	SocketPath          *string `json:"socket_path"`
+	DatabasePath        *string `json:"database_path"`
 	ShutdownTimeout     *string `json:"shutdown_timeout"`
 	MaxRequestBodyBytes *int64  `json:"max_request_body_bytes"`
 	MCPEnabled          *bool   `json:"mcp_enabled"`
 	ProbeUnknownUSB     *bool   `json:"probe_unknown_usb"`
 }
 
-// Default returns the non-secret process configuration. Administrator
-// credentials are initialized separately and stored only in SQLite.
+// DataDir is the per-user application data directory
+// (~/Library/Application Support/VoCat). VOCAT_DATA_DIR overrides it.
+func DataDir() string {
+	if value := strings.TrimSpace(os.Getenv("VOCAT_DATA_DIR")); value != "" {
+		return value
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || strings.TrimSpace(home) == "" {
+		return filepath.Join(".", "data")
+	}
+	return filepath.Join(home, "Library", "Application Support", "VoCat")
+}
+
+// DefaultSocketPath is where the daemon listens and where `vocat mcp` and the
+// app connect unless VOCAT_SOCKET overrides it.
+func DefaultSocketPath() string {
+	return filepath.Join(DataDir(), "run", "vocatd.sock")
+}
+
+// SocketPathFromEnvironment resolves the socket path for clients (the app and
+// `vocat mcp`) without loading the full daemon configuration.
+func SocketPathFromEnvironment() string {
+	if value := strings.TrimSpace(os.Getenv("VOCAT_SOCKET")); value != "" {
+		return value
+	}
+	return DefaultSocketPath()
+}
+
+// Default returns the process configuration used when no overrides are set.
 func Default() Config {
+	dataDir := DataDir()
 	return Config{
-		Address:             "0.0.0.0:7575",
-		DatabasePath:        "./data/vocat.db",
-		SessionTTL:          24 * time.Hour,
-		SecureCookies:       false,
+		SocketPath:          filepath.Join(dataDir, "run", "vocatd.sock"),
+		DatabasePath:        filepath.Join(dataDir, "vocat.db"),
 		ShutdownTimeout:     10 * time.Second,
 		MaxRequestBodyBytes: 1 << 20,
-		// The MCP endpoint is authenticated by a bearer token and mounted
-		// by default; operators who do not want it set VOCAT_MCP_ENABLED=false.
+		// MCP is served on the same owner-only socket; VOCAT_MCP_ENABLED=false
+		// removes the endpoints.
 		MCPEnabled: true,
 	}
 }
@@ -115,21 +138,11 @@ func loadFile(path string) (fileConfig, error) {
 }
 
 func applyFile(cfg *Config, values fileConfig) error {
-	if values.Address != nil {
-		cfg.Address = *values.Address
+	if values.SocketPath != nil {
+		cfg.SocketPath = *values.SocketPath
 	}
 	if values.DatabasePath != nil {
 		cfg.DatabasePath = *values.DatabasePath
-	}
-	if values.SessionTTL != nil {
-		duration, err := time.ParseDuration(*values.SessionTTL)
-		if err != nil {
-			return fmt.Errorf("session_ttl: %w", err)
-		}
-		cfg.SessionTTL = duration
-	}
-	if values.SecureCookies != nil {
-		cfg.SecureCookies = *values.SecureCookies
 	}
 	if values.ShutdownTimeout != nil {
 		duration, err := time.ParseDuration(*values.ShutdownTimeout)
@@ -157,23 +170,9 @@ func applyEnvironment(cfg *Config) error {
 		}
 	}
 
-	applyString("VOCAT_ADDR", &cfg.Address)
+	applyString("VOCAT_SOCKET", &cfg.SocketPath)
 	applyString("VOCAT_DATABASE_PATH", &cfg.DatabasePath)
 
-	if value, ok := os.LookupEnv("VOCAT_SESSION_TTL"); ok {
-		duration, err := time.ParseDuration(value)
-		if err != nil {
-			return fmt.Errorf("VOCAT_SESSION_TTL: %w", err)
-		}
-		cfg.SessionTTL = duration
-	}
-	if value, ok := os.LookupEnv("VOCAT_SECURE_COOKIES"); ok {
-		secure, err := strconv.ParseBool(value)
-		if err != nil {
-			return fmt.Errorf("VOCAT_SECURE_COOKIES: %w", err)
-		}
-		cfg.SecureCookies = secure
-	}
 	if value, ok := os.LookupEnv("VOCAT_SHUTDOWN_TIMEOUT"); ok {
 		duration, err := time.ParseDuration(value)
 		if err != nil {
@@ -208,20 +207,18 @@ func applyEnvironment(cfg *Config) error {
 // Validate rejects settings that would make the server unusable or weaken its
 // basic request limits.
 func (cfg Config) Validate() error {
-	host, portText, err := net.SplitHostPort(strings.TrimSpace(cfg.Address))
-	if err != nil {
-		return fmt.Errorf("address: %w", err)
+	socketPath := strings.TrimSpace(cfg.SocketPath)
+	if socketPath == "" {
+		return errors.New("socket_path must not be empty")
 	}
-	_ = host
-	port, err := strconv.Atoi(portText)
-	if err != nil || port < 1 || port > 65535 {
-		return fmt.Errorf("address: invalid TCP port %q", portText)
+	if !filepath.IsAbs(socketPath) {
+		return fmt.Errorf("socket_path %q must be absolute", socketPath)
+	}
+	if len(socketPath) > maxSocketPathBytes {
+		return fmt.Errorf("socket_path is %d bytes; Unix sockets allow at most %d", len(socketPath), maxSocketPathBytes)
 	}
 	if strings.TrimSpace(cfg.DatabasePath) == "" {
 		return errors.New("database_path must not be empty")
-	}
-	if cfg.SessionTTL < 5*time.Minute || cfg.SessionTTL > 30*24*time.Hour {
-		return errors.New("session_ttl must be between 5m and 720h")
 	}
 	if cfg.ShutdownTimeout <= 0 || cfg.ShutdownTimeout > 5*time.Minute {
 		return errors.New("shutdown_timeout must be between 1ns and 5m")

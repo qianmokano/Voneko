@@ -94,9 +94,6 @@ func (s *Server) routeSettingsAPI(
 	case "cards/policies":
 		s.handleCardPolicies(w, r)
 		return true
-	case "settings/security":
-		s.handleSecuritySettings(w, r)
-		return true
 	case "settings/logging":
 		s.handleLoggingSettings(w, r)
 		return true

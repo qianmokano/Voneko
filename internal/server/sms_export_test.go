@@ -220,25 +220,9 @@ func TestSMSExportRejectsInvalidRequests(t *testing.T) {
 	}
 }
 
-func TestSMSExportAuthenticatedRoute(t *testing.T) {
+func TestSMSExportRoute(t *testing.T) {
 	app := newTestApplication(t)
 	response, err := app.client.Get(app.server.URL + "/api/sms/export")
-	if err != nil {
-		t.Fatal(err)
-	}
-	response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized || response.Header.Get("Content-Disposition") != "" {
-		t.Fatalf("unauthenticated status=%d headers=%v", response.StatusCode, response.Header)
-	}
-	response, err = app.client.Post(app.server.URL+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"correct-password"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("login status=%d", response.StatusCode)
-	}
-	response, err = app.client.Get(app.server.URL + "/api/sms/export")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +232,7 @@ func TestSMSExportAuthenticatedRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	if response.StatusCode != http.StatusOK || !json.Valid(data) || response.Header.Get("X-SMS-Export-Count") != "0" {
-		t.Fatalf("authenticated status=%d body=%s", response.StatusCode, data)
+		t.Fatalf("export status=%d body=%s", response.StatusCode, data)
 	}
 }
 

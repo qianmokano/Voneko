@@ -140,9 +140,6 @@ func (s *Server) handlePluginAsset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
 		return
 	}
-	if !s.requireAuthenticated(w, r) {
-		return
-	}
 	if s.extensions == nil {
 		http.NotFound(w, r)
 		return
