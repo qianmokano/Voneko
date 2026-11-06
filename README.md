@@ -6,11 +6,12 @@ China Mobile ML307 cellular modems. This fork turns VoCat into a native macOS
 app: a Go daemon (`vocat serve`) that drives the modem from user space, and a
 SwiftUI front end that replaces the original React web UI.
 
-> **Status:** milestone M1 of the migration plan
-> ([docs/macos/MIGRATION_PLAN.md](docs/macos/MIGRATION_PLAN.md)). The daemon
-> builds and runs on macOS and serves its API on a Unix socket. macOS modem
-> discovery and data paths (M2), VoWiFi and the privileged network helper (M3)
-> and the SwiftUI app (M4) are not implemented yet.
+> **Status:** milestone M2 of the migration plan
+> ([docs/macos/MIGRATION_PLAN.md](docs/macos/MIGRATION_PLAN.md)) is in
+> progress. The daemon serves its API on a Unix socket, discovers USB modems
+> and drives their AT and QMI channels through libusb. Cellular data, VoWiFi
+> and the privileged network helper (M3) and the SwiftUI app (M4) are not
+> implemented yet.
 
 ## Architecture
 
@@ -76,7 +77,14 @@ and carrier configuration.
 ## Development
 
 ```bash
+brew install libusb pkg-config
 go test ./...
+```
+
+Hardware tests talk to an attached EC20/EC25 and are opt-in:
+
+```bash
+go test -p 1 -tags hardware ./internal/usbdev ./internal/qmiproxy -run Hardware -v
 ```
 
 The original React sources are kept read-only under
@@ -99,6 +107,9 @@ material modifications to the Software:
   and the `/mcp/readonly` endpoint.
 - Removed the GitHub self-updater and the interactive Linux service menu.
 - Moved default data to `~/Library/Application Support/VoCat`.
+- Added libusb-based modem access for macOS (`internal/usbdev`): AT over bulk
+  endpoints, QMI over CDC encapsulated commands, and USB-layout discovery.
+- Vendored quectel-qmi-go with a transport registration hook.
 
 Not modified: the license's anti-abuse controls, including the blocked MCC list
 (`internal/device/region.go`), the device-count limit and the SMS rate limit.
