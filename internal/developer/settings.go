@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"vocat/internal/exportproxy"
-	"vocat/internal/httpsmode"
 	"vocat/internal/store"
 )
 
@@ -126,14 +125,7 @@ func SetAutoClearModemStorage(ctx context.Context, database *store.Store, enable
 // called both by `vocat develop off` and at startup whenever developer mode is
 // disabled, so stale database values cannot silently remain active.
 func ResetExperimental(ctx context.Context, database *store.Store) error {
-	httpsValue, err := json.Marshal(map[string]bool{"enabled": false})
-	if err != nil {
-		return err
-	}
 	var resetErrors []error
-	if err := database.UpsertAppSetting(ctx, store.AppSetting{Key: httpsmode.SettingKey, Value: httpsValue}); err != nil {
-		resetErrors = append(resetErrors, fmt.Errorf("reset self-signed HTTPS: %w", err))
-	}
 	if err := SetDeviceLimit(ctx, database, DefaultDeviceLimit); err != nil {
 		resetErrors = append(resetErrors, fmt.Errorf("reset device limit: %w", err))
 	}

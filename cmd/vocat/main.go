@@ -3,13 +3,11 @@ package main
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,14 +19,12 @@ import (
 
 	"golang.org/x/term"
 
-	"vocat/internal/auth"
 	"vocat/internal/buildinfo"
 	"vocat/internal/config"
 	"vocat/internal/developer"
 	"vocat/internal/device"
 	"vocat/internal/exportproxy"
 	"vocat/internal/extensions"
-	"vocat/internal/httpsmode"
 	"vocat/internal/loghub"
 	"vocat/internal/mcp"
 	"vocat/internal/modem"
@@ -36,14 +32,12 @@ import (
 	"vocat/internal/remoteproc"
 	"vocat/internal/server"
 	"vocat/internal/store"
-	"vocat/internal/update"
 	"vocat/internal/vowifi"
 	"vocat/internal/vowifi/ike"
 	"vocat/internal/vowifi/ims"
 	"vocat/internal/vowifi/integration"
 	vowifiruntime "vocat/internal/vowifi/runtime"
 	"vocat/internal/vowifisettings"
-	"vocat/web"
 )
 
 const (
@@ -333,16 +327,10 @@ func main() {
 	args := os.Args[1:]
 	switch subcommand, rest := splitSubcommand(args); subcommand {
 	case "":
-		// No subcommand: TTY+root → interactive menu (operator on the host);
-		// otherwise run the server. systemd runs vocat with stdin=/dev/null
-		// (non-TTY) so the unit keeps starting the server unchanged. Non-root
-		// on a TTY also falls through to the server rather than erroring on
-		// runMenu's root requirement.
-		if term.IsTerminal(int(os.Stdin.Fd())) && os.Geteuid() == 0 {
-			if err := runMenu(logger); err != nil {
-				logger.Error("menu failed", "error", err)
-				os.Exit(1)
-			}
+		// No subcommand: on a terminal print help; otherwise (launchd starts
+		// the agent with stdin=/dev/null) run the daemon.
+		if term.IsTerminal(int(os.Stdin.Fd())) {
+			printUsage(os.Stdout)
 		} else {
 			if err := run(logger, logs); err != nil {
 				logger.Error("server stopped", "error", err)
@@ -350,22 +338,18 @@ func main() {
 			}
 		}
 	case "serve":
-		// Explicit foreground server. Use this when vocat with no arguments
-		// would otherwise enter the menu (root on a TTY) but a server is wanted.
+		// Explicit foreground daemon (the LaunchAgent runs `vocat serve`).
 		if err := run(logger, logs); err != nil {
 			logger.Error("server stopped", "error", err)
 			os.Exit(1)
 		}
 	case "version", "-v", "--version":
 		runVersion()
-	case "token":
-		if err := runToken(rest, os.Stdout); err != nil {
-			logger.Error("token command failed", "error", err)
-			os.Exit(1)
-		}
-	case "update":
-		if err := update.Run(logger, rest); err != nil {
-			logger.Error("update failed", "error", err)
+	case "mcp":
+		// stdio MCP bridge onto the daemon's Unix socket. Logs must not touch
+		// stdout, which carries the JSON-RPC stream.
+		if err := runMCPBridge(context.Background(), rest, os.Stdin, os.Stdout, os.Stderr); err != nil {
+			fmt.Fprintf(os.Stderr, "vocat mcp: %v\n", err)
 			os.Exit(1)
 		}
 	case "doctor":
@@ -378,11 +362,6 @@ func main() {
 			logger.Error("carrier command failed", "error", err)
 			os.Exit(1)
 		}
-	case "menu":
-		if err := runMenu(logger); err != nil {
-			logger.Error("menu failed", "error", err)
-			os.Exit(1)
-		}
 	case "develop":
 		// Hidden subcommand: intentionally not listed in printUsage or the
 		// interactive menu. It toggles the developer-mode flag that gates the
@@ -390,13 +369,6 @@ func main() {
 		if err := runDevelop(rest, logger); err != nil {
 			logger.Error("develop failed", "error", err)
 			os.Exit(2)
-		}
-	case "bootstrap-admin":
-		// Installer-only command. The password is read from stdin so it never
-		// appears in argv, an environment file, or process listings.
-		if err := runBootstrapAdmin(rest); err != nil {
-			logger.Error("bootstrap admin failed", "error", err)
-			os.Exit(1)
 		}
 	case "help", "-h", "--help":
 		printUsage(os.Stdout)
@@ -416,8 +388,8 @@ func splitSubcommand(args []string) (string, []string) {
 	return args[0], args[1:]
 }
 
-// run loads application configuration, initializes persistent services, and serves HTTP for the process lifetime.
-// Background workers, including SSO flow cleanup, share the application shutdown context.
+// run loads application configuration, initializes persistent services, and
+// serves the JSON API on the owner-only Unix socket for the process lifetime.
 func run(logger *slog.Logger, logs *loghub.Hub) error {
 	cfg, err := config.Load()
 	if err != nil {
@@ -427,7 +399,7 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 	if err := vowifi.LoadCarrierProfileDirectory(carrierProfileDir); err != nil {
 		return fmt.Errorf("load installed carrier profiles: %w", err)
 	}
-	instanceLock, err := lockServerInstance(cfg.DatabasePath)
+	instanceLock, err := lockServerInstance(filepath.Dir(cfg.SocketPath))
 	if err != nil {
 		return err
 	}
@@ -450,15 +422,6 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 		if err := exportproxy.RemoveLegacyConfig(legacyExportProxyConfig); err != nil {
 			return fmt.Errorf("remove legacy export proxy configuration: %w", err)
 		}
-	}
-	httpsManager, err := httpsmode.New(
-		startupContext,
-		database,
-		filepath.Join(filepath.Dir(cfg.DatabasePath), "tls"),
-		cfg.Address,
-	)
-	if err != nil {
-		return fmt.Errorf("configure self-signed HTTPS: %w", err)
 	}
 
 	// The plugin/extension system is gated behind a hidden developer-mode flag.
@@ -483,19 +446,6 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 		defer extensionManager.Close()
 	} else {
 		logger.Info("developer mode is off; plugin system disabled")
-	}
-
-	authService, err := auth.New(database, auth.Options{
-		SessionTTL: cfg.SessionTTL,
-	})
-	if err != nil {
-		return err
-	}
-	if _, adminErr := database.CurrentAdmin(startupContext); adminErr != nil {
-		if errors.Is(adminErr, store.ErrNotFound) {
-			return errors.New("administrator is not initialized; run vocat bootstrap-admin before starting the service")
-		}
-		return fmt.Errorf("read administrator: %w", adminErr)
 	}
 
 	cardReaders := pcsc.New()
@@ -592,8 +542,8 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 	}()
 
 	// MCP ships enabled; VOCAT_MCP_ENABLED=false (or the config file)
-	// removes the endpoint. Read-only tokens receive a server variant whose
-	// tool list omits the write tools entirely.
+	// removes the endpoints. /mcp/readonly serves a variant whose tool list
+	// omits the write tools entirely.
 	var mcpHandlers *server.MCPHandlers
 	var switchESIM func(context.Context, string, string, string) error
 	if cfg.MCPEnabled {
@@ -628,25 +578,19 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 			ReadWrite: readWrite.Handler(),
 			ReadOnly:  readOnly.Handler(),
 		}
-		logger.Info("MCP endpoint enabled at /mcp", "requires", "bearer api token")
+		logger.Info("MCP endpoints enabled", "full", "/mcp", "read_only", "/mcp/readonly", "socket", cfg.SocketPath)
 	}
 
 	handler, err := server.New(server.Options{
 		Store:               database,
-		Auth:                authService,
 		Devices:             deviceManager,
 		VoWiFi:              vowifiManager,
 		Logs:                logs,
-		Assets:              web.Dist,
 		Logger:              logger,
-		SecureCookies:       cfg.SecureCookies,
 		MaxRequestBodyBytes: cfg.MaxRequestBodyBytes,
 		Extensions:          extensionManager,
 		ExportProxy:         exportProxyManager,
 		DeveloperEnabled:    developerEnabled,
-		UpdateRepository:    strings.TrimSpace(os.Getenv("VOCAT_REPO")),
-		UpdateToken:         strings.TrimSpace(os.Getenv("GITHUB_TOKEN")),
-		HTTPS:               httpsManager,
 		MCP:                 mcpHandlers,
 	})
 	if err != nil {
@@ -667,7 +611,6 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 		return nil
 	}
 	go handler.StartLogRetentionLoop(pollContext, time.Minute)
-	handler.StartSSOCleanup(pollContext)
 	go handler.StartSMSSyncLoop(pollContext, 15*time.Second)
 	handler.StartCellularDataReconciler(pollContext)
 	handler.StartTelegramBot(pollContext)
@@ -675,37 +618,19 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 	go handler.StartCellularCallMonitor(pollContext)
 	handler.StartAutomaticTasks(pollContext)
 
-	serverConfig := func(handler http.Handler) *http.Server {
-		return &http.Server{
-			Addr:              cfg.Address,
-			Handler:           handler,
-			ReadHeaderTimeout: 5 * time.Second,
-			ReadTimeout:       15 * time.Second,
-			// Leave time to report a controlled error after the 30s SSO
-			// verification budget expires.
-			WriteTimeout:   40 * time.Second,
-			IdleTimeout:    90 * time.Second,
-			MaxHeaderBytes: 1 << 20,
-		}
+	httpServer := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      40 * time.Second,
+		IdleTimeout:       90 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
-	plainHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if httpsManager.Enabled() {
-			host := strings.TrimSpace(r.Host)
-			if host == "" {
-				host = cfg.Address
-			}
-			http.Redirect(w, r, "https://"+host+r.URL.RequestURI(), http.StatusPermanentRedirect)
-			return
-		}
-		handler.ServeHTTP(w, r)
-	})
-	plainServer := serverConfig(plainHandler)
-	tlsServer := serverConfig(handler)
-	baseListener, err := net.Listen("tcp", cfg.Address)
+	listener, err := listenUnix(cfg.SocketPath)
 	if err != nil {
-		return fmt.Errorf("listen on %s: %w", cfg.Address, err)
+		return err
 	}
-	protocolMux := httpsmode.NewMultiplexer(baseListener, httpsManager)
+	defer listener.Close()
 
 	signalContext, stopSignals := signal.NotifyContext(
 		context.Background(),
@@ -714,17 +639,10 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 	)
 	defer stopSignals()
 
-	serverError := make(chan error, 2)
+	serverError := make(chan error, 1)
 	go func() {
-		logger.Info("HTTP server listening", "address", cfg.Address, "self_signed_https", httpsManager.Enabled())
-		err := plainServer.Serve(protocolMux.Plain())
-		if errors.Is(err, http.ErrServerClosed) {
-			err = nil
-		}
-		serverError <- err
-	}()
-	go func() {
-		err := tlsServer.Serve(tls.NewListener(protocolMux.TLS(), httpsManager.TLSConfig()))
+		logger.Info("API listening", "socket", cfg.SocketPath)
+		err := httpServer.Serve(listener)
 		if errors.Is(err, http.ErrServerClosed) {
 			err = nil
 		}
@@ -734,7 +652,6 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 	select {
 	case err := <-serverError:
 		cancelDeviceStartup()
-		_ = protocolMux.Close()
 		return err
 	case <-signalContext.Done():
 		// Stop delayed OpenStick 410 startup work before the deferred VoWiFi
@@ -752,17 +669,9 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 		cfg.ShutdownTimeout,
 	)
 	defer cancelShutdown()
-	shutdownErrors := make(chan error, 2)
-	go func() { shutdownErrors <- plainServer.Shutdown(shutdownContext) }()
-	go func() { shutdownErrors <- tlsServer.Shutdown(shutdownContext) }()
-	time.Sleep(10 * time.Millisecond)
-	_ = protocolMux.Close()
-	for range 2 {
-		if err := <-shutdownErrors; err != nil {
-			_ = plainServer.Close()
-			_ = tlsServer.Close()
-			return fmt.Errorf("graceful HTTP shutdown: %w", err)
-		}
+	if err := httpServer.Shutdown(shutdownContext); err != nil {
+		_ = httpServer.Close()
+		return fmt.Errorf("graceful HTTP shutdown: %w", err)
 	}
 	return nil
 }

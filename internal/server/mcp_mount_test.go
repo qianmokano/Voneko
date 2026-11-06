@@ -9,12 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"testing/fstest"
-	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
-	"vocat/internal/auth"
 	"vocat/internal/device"
 	vocatmcp "vocat/internal/mcp"
 	"vocat/internal/store"
@@ -22,23 +17,13 @@ import (
 
 // newMCPTestApplication builds an application with the MCP endpoint mounted,
 // mirroring how cmd/vocat wires the read-write and read-only variants.
-func newMCPTestApplication(t *testing.T) (testApplication, *auth.Service) {
+func newMCPTestApplication(t *testing.T) testApplication {
 	t.Helper()
 	database, err := store.Open(context.Background(), ":memory:")
 	if err != nil {
 		t.Fatalf("store.Open() error = %v", err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	authService, err := auth.New(database, auth.Options{
-		SessionTTL: time.Hour,
-		BcryptCost: bcrypt.MinCost,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := authService.EnsureAdmin(context.Background(), "admin", "correct-password"); err != nil {
-		t.Fatal(err)
-	}
 	readWrite, err := vocatmcp.New(vocatmcp.Options{
 		Store:   database,
 		Devices: &stubMCPDevices{},
@@ -57,9 +42,7 @@ func newMCPTestApplication(t *testing.T) (testApplication, *auth.Service) {
 		t.Fatal(err)
 	}
 	handler, err := New(Options{
-		Store:  database,
-		Auth:   authService,
-		Assets: fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("<html></html>")}},
+		Store: database,
 		MCP: &MCPHandlers{
 			ReadWrite: readWrite.Handler(),
 			ReadOnly:  readOnly.Handler(),
@@ -70,7 +53,7 @@ func newMCPTestApplication(t *testing.T) (testApplication, *auth.Service) {
 	}
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
-	return testApplication{server: httpServer, client: httpServer.Client()}, authService
+	return testApplication{server: httpServer, client: httpServer.Client()}
 }
 
 // stubMCPDevices satisfies the MCP device seam with no hardware behind it.
@@ -111,74 +94,38 @@ func TestMCPEndpointDisabledByDefault(t *testing.T) {
 	}
 }
 
-func TestMCPEndpointRequiresBearerToken(t *testing.T) {
-	app, _ := newMCPTestApplication(t)
-
-	response, err := app.client.Post(app.server.URL+"/mcp", "application/json",
-		bytes.NewBufferString(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized || response.Header.Get("Mcp-Session-Id") != "" {
-		t.Fatalf("/mcp without token = %d, want 401 and no session", response.StatusCode)
-	}
-
-	forged, err := http.NewRequest(http.MethodPost, app.server.URL+"/mcp",
-		bytes.NewBufferString(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	forged.Header.Set("Content-Type", "application/json")
-	forged.Header.Set("Authorization", "Bearer "+auth.APITokenPrefix+"forged")
-	response, err = app.client.Do(forged)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("/mcp with forged token = %d, want 401", response.StatusCode)
-	}
-}
-
-func TestMCPEndpointServesToolListByTokenKind(t *testing.T) {
-	app, authService := newMCPTestApplication(t)
-	write, err := authService.CreateAPIToken(context.Background(), "agent-rw", false, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	readOnly, err := authService.CreateAPIToken(context.Background(), "agent-ro", true, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+// TestMCPEndpointsServeToolListByPath verifies that /mcp exposes every tool
+// and /mcp/readonly omits write tools. There is no token: the daemon only
+// listens on the owner-only Unix socket.
+func TestMCPEndpointsServeToolListByPath(t *testing.T) {
+	app := newMCPTestApplication(t)
 	for _, test := range []struct {
-		token    string
+		path     string
 		wantSend bool
 	}{
-		{token: write.Token, wantSend: true},
-		{token: readOnly.Token, wantSend: false},
+		{path: "/mcp", wantSend: true},
+		{path: "/mcp/readonly", wantSend: false},
 	} {
-		endpoint := app.server.URL + "/mcp"
-		sessionID := mcpInitialize(t, endpoint, test.token)
-		names := mcpListToolNames(t, endpoint, test.token, sessionID)
+		endpoint := app.server.URL + test.path
+		sessionID := mcpInitialize(t, endpoint)
+		names := mcpListToolNames(t, endpoint, sessionID)
 		if !names["list_devices"] || !names["vowifi_status"] {
-			t.Fatalf("tool list missing read tools: %v", names)
+			t.Fatalf("%s tool list missing read tools: %v", test.path, names)
 		}
 		if names["sms_send"] != test.wantSend {
-			t.Fatalf("sms_send presence = %v for wantSend=%v: %v", names["sms_send"], test.wantSend, names)
+			t.Fatalf("%s sms_send presence = %v, want %v: %v", test.path, names["sms_send"], test.wantSend, names)
 		}
 	}
 }
 
 // mcpInitialize performs the JSON-RPC initialize handshake and returns the
 // session id the Streamable HTTP transport issued.
-func mcpInitialize(t *testing.T, url string, token string) string {
+func mcpInitialize(t *testing.T, url string) string {
 	t.Helper()
 	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{` +
 		`"protocolVersion":"2025-06-18","capabilities":{},` +
 		`"clientInfo":{"name":"test","version":"0"}}}`
-	response := mcpPost(t, url, token, "", body)
+	response := mcpPost(t, url, "", body)
 	sessionID := response.Header.Get("Mcp-Session-Id")
 	if sessionID == "" {
 		t.Fatal("initialize response carried no Mcp-Session-Id header")
@@ -195,14 +142,14 @@ func mcpInitialize(t *testing.T, url string, token string) string {
 		t.Fatalf("serverInfo.name = %q, want vocat", result.Result.ServerInfo.Name)
 	}
 	// The initialized notification completes the handshake.
-	mcpPost(t, url, token, sessionID,
+	mcpPost(t, url, sessionID,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 	return sessionID
 }
 
-func mcpListToolNames(t *testing.T, url string, token string, sessionID string) map[string]bool {
+func mcpListToolNames(t *testing.T, url string, sessionID string) map[string]bool {
 	t.Helper()
-	response := mcpPost(t, url, token, sessionID,
+	response := mcpPost(t, url, sessionID,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
 	var result struct {
 		Result struct {
@@ -219,7 +166,7 @@ func mcpListToolNames(t *testing.T, url string, token string, sessionID string) 
 	return names
 }
 
-func mcpPost(t *testing.T, url string, token string, sessionID string, payload string) *http.Response {
+func mcpPost(t *testing.T, url string, sessionID string, payload string) *http.Response {
 	t.Helper()
 	request, err := http.NewRequest(http.MethodPost, url, bytes.NewBufferString(payload))
 	if err != nil {
@@ -227,7 +174,6 @@ func mcpPost(t *testing.T, url string, token string, sessionID string, payload s
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json, text/event-stream")
-	request.Header.Set("Authorization", "Bearer "+token)
 	if sessionID != "" {
 		request.Header.Set("Mcp-Session-Id", sessionID)
 	}

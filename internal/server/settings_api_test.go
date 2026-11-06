@@ -981,7 +981,7 @@ func TestNotificationDestinationAddressPolicyIsIndependentFromWebAccess(t *testi
 	if addresses, err := resolvePublicAddresses(context.Background(), "10.1.12.32"); err != nil || len(addresses) != 1 {
 		t.Fatalf("LAN notification destination = %v, %v", addresses, err)
 	}
-	server := &Server{access: parsedAccessConfig{mode: "internal"}}
+	server := &Server{}
 	notificationContext := server.notificationDestinationContext(context.Background())
 	if addresses, err := resolvePublicAddresses(notificationContext, "198.18.0.1"); err != nil || len(addresses) != 1 {
 		t.Fatalf("Fake-IP notification destination = %v, %v", addresses, err)
@@ -989,7 +989,7 @@ func TestNotificationDestinationAddressPolicyIsIndependentFromWebAccess(t *testi
 }
 
 func TestNotificationProxyAcceptsLocalAddressWithoutWebAccessAllowlist(t *testing.T) {
-	server := &Server{access: parsedAccessConfig{mode: "internal"}}
+	server := &Server{}
 	ctx := server.notificationDestinationContext(context.Background())
 	for _, host := range []string{"127.0.0.1", "10.0.0.1", "192.168.1.1", "198.18.0.1", "::1"} {
 		if addresses, err := resolveNotificationProxyAddresses(ctx, host); err != nil || len(addresses) != 1 {

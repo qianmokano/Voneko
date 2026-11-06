@@ -3,19 +3,16 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
 
 var configEnvironment = []string{
 	"VOCAT_CONFIG",
-	"VOCAT_ADDR",
+	"VOCAT_SOCKET",
+	"VOCAT_DATA_DIR",
 	"VOCAT_DATABASE_PATH",
-	"VOCAT_ADMIN_USERNAME",
-	"VOCAT_ADMIN_PASSWORD",
-	"VOCAT_ADMIN_PASSWORD_B64",
-	"VOCAT_SESSION_TTL",
-	"VOCAT_SECURE_COOKIES",
 	"VOCAT_SHUTDOWN_TIMEOUT",
 	"VOCAT_MAX_REQUEST_BODY_BYTES",
 	"VOCAT_MCP_ENABLED",
@@ -35,12 +32,24 @@ func clearConfigEnvironment(t *testing.T) {
 func TestLoadDefaults(t *testing.T) {
 	clearConfigEnvironment(t)
 
+	// t.TempDir() on macOS exceeds the 104-byte sun_path limit; real home
+	// directories are short.
+	home, err := os.MkdirTemp("/tmp", "vh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	t.Setenv("HOME", home)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if cfg.Address != "0.0.0.0:7575" {
-		t.Fatalf("Address = %q", cfg.Address)
+	dataDir := filepath.Join(home, "Library", "Application Support", "VoCat")
+	if cfg.SocketPath != filepath.Join(dataDir, "run", "vocatd.sock") {
+		t.Fatalf("SocketPath = %q", cfg.SocketPath)
+	}
+	if cfg.DatabasePath != filepath.Join(dataDir, "vocat.db") {
+		t.Fatalf("DatabasePath = %q", cfg.DatabasePath)
 	}
 	if cfg.ProbeUnknownUSB {
 		t.Fatal("unknown USB serial probing must be opt-in")
@@ -71,10 +80,8 @@ func TestLoadFileThenEnvironmentOverride(t *testing.T) {
 	clearConfigEnvironment(t)
 	path := filepath.Join(t.TempDir(), "vocat.json")
 	content := []byte(`{
-		"address": "127.0.0.1:8000",
+		"socket_path": "/tmp/from-file.sock",
 		"database_path": "/tmp/from-file.db",
-		"session_ttl": "2h",
-		"secure_cookies": false,
 		"shutdown_timeout": "12s",
 		"max_request_body_bytes": 4096
 	}`)
@@ -83,17 +90,16 @@ func TestLoadFileThenEnvironmentOverride(t *testing.T) {
 	}
 
 	t.Setenv("VOCAT_CONFIG", path)
-	t.Setenv("VOCAT_ADDR", "0.0.0.0:9000")
-	t.Setenv("VOCAT_SECURE_COOKIES", "true")
+	t.Setenv("VOCAT_SOCKET", "/tmp/from-env.sock")
 
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if cfg.Address != "0.0.0.0:9000" || !cfg.SecureCookies {
+	if cfg.SocketPath != "/tmp/from-env.sock" {
 		t.Fatalf("environment override not applied: %+v", cfg)
 	}
-	if cfg.SessionTTL != 2*time.Hour {
+	if cfg.DatabasePath != "/tmp/from-file.db" || cfg.ShutdownTimeout != 12*time.Second {
 		t.Fatalf("file values not applied: %+v", cfg)
 	}
 }
@@ -111,27 +117,33 @@ func TestLoadRejectsUnknownJSONField(t *testing.T) {
 	}
 }
 
-func TestLoadIgnoresLegacyAdministratorConfiguration(t *testing.T) {
-	clearConfigEnvironment(t)
-	path := filepath.Join(t.TempDir(), "vocat.json")
-	if err := os.WriteFile(path, []byte(`{
-		"admin_username": "legacy-admin",
-		"admin_password": "legacy-password"
-	}`), 0o600); err != nil {
-		t.Fatal(err)
+func TestLoadRejectsRemovedNetworkAndCredentialKeys(t *testing.T) {
+	for _, key := range []string{"address", "session_ttl", "secure_cookies", "admin_username", "admin_password"} {
+		clearConfigEnvironment(t)
+		path := filepath.Join(t.TempDir(), "vocat.json")
+		if err := os.WriteFile(path, []byte(`{"`+key+`": "x"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("VOCAT_CONFIG", path)
+		if _, err := Load(); err == nil {
+			t.Fatalf("Load() accepted removed key %q", key)
+		}
 	}
-	t.Setenv("VOCAT_CONFIG", path)
-	t.Setenv("VOCAT_ADMIN_USERNAME", "environment-admin")
-	t.Setenv("VOCAT_ADMIN_PASSWORD", "environment-password")
+}
 
-	if _, err := Load(); err != nil {
-		t.Fatalf("Load() rejected ignored legacy credentials: %v", err)
+func TestLoadRejectsUnusableSocketPath(t *testing.T) {
+	for _, value := range []string{"relative/vocatd.sock", "/" + strings.Repeat("a", 120)} {
+		clearConfigEnvironment(t)
+		t.Setenv("VOCAT_SOCKET", value)
+		if _, err := Load(); err == nil {
+			t.Fatalf("Load() accepted socket path %q", value)
+		}
 	}
 }
 
 func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	clearConfigEnvironment(t)
-	t.Setenv("VOCAT_SESSION_TTL", "tomorrow")
+	t.Setenv("VOCAT_SHUTDOWN_TIMEOUT", "tomorrow")
 
 	if _, err := Load(); err == nil {
 		t.Fatal("Load() unexpectedly accepted invalid duration")

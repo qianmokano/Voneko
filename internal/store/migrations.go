@@ -599,6 +599,19 @@ func migrationStatements(version int) []string {
 		return []string{
 			`ALTER TABLE sessions ADD COLUMN secure_cookies INTEGER NOT NULL DEFAULT 0 CHECK (secure_cookies IN (0, 1))`,
 		}
+	case 31:
+		// The macOS app has no login layer: the daemon is reachable only through
+		// a 0600 Unix socket owned by the console user. Remove every stored
+		// credential (password hash, sessions, API tokens, SSO bindings/flows).
+		return []string{
+			`DROP TRIGGER IF EXISTS sessions_sso_insert_guard`,
+			`DROP TRIGGER IF EXISTS sessions_sso_update_guard`,
+			`DROP TABLE IF EXISTS sessions`,
+			`DROP TABLE IF EXISTS sso_flows`,
+			`DROP TABLE IF EXISTS sso_bindings`,
+			`DROP TABLE IF EXISTS api_tokens`,
+			`DROP TABLE IF EXISTS admins`,
+		}
 	default:
 		return nil
 	}

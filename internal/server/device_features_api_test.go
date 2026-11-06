@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,7 +16,6 @@ import (
 	"vocat/internal/exportproxy"
 	"vocat/internal/modem"
 	"vocat/internal/store"
-	"vocat/internal/update"
 	"vocat/internal/vowifi"
 )
 
@@ -900,97 +898,6 @@ func TestHandleFixUSBNet(t *testing.T) {
 	}
 	if data := decodeData(t, recorder); data["mode"] != float64(0) || data["name"] != "QMI" {
 		t.Fatalf("fix-usbnet data = %v", data)
-	}
-}
-
-func TestHandleUpdateApplyIsSafeNoop(t *testing.T) {
-	server := &Server{logger: regionTestLogger()}
-	recorder := httptest.NewRecorder()
-	server.handleUpdateApply(recorder, httptest.NewRequest(http.MethodPost, "/apply", nil))
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d", recorder.Code)
-	}
-	if data := decodeData(t, recorder); data["applied"] != false {
-		t.Fatalf("update apply must be a no-op, got %v", data)
-	}
-}
-
-func TestHandleUpdateCheckUsesTrustedRepository(t *testing.T) {
-	server := &Server{
-		logger:           regionTestLogger(),
-		updateRepository: update.DefaultRepository,
-		updateCheck: func(_ context.Context, repo, token, current string) (update.CheckResult, error) {
-			if repo != update.DefaultRepository || token != "token" || current == "" {
-				t.Fatalf("check arguments = %q, %q, %q", repo, token, current)
-			}
-			return update.CheckResult{
-				Available:    true,
-				Current:      current,
-				Latest:       "9.9.9",
-				ReleaseNotes: "release notes",
-			}, nil
-		},
-		updateToken: "token",
-	}
-	recorder := httptest.NewRecorder()
-	server.handleUpdateCheck(recorder, httptest.NewRequest(http.MethodGet, "/check", nil))
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
-	}
-	data := decodeData(t, recorder)
-	if data["available"] != true || data["version"] != "9.9.9" || data["repository"] != update.DefaultRepository {
-		t.Fatalf("check data = %#v", data)
-	}
-}
-
-// TestHandleUpdateApplyInstallsFromTrustedRepository verifies that updates use the configured trusted release repository.
-func TestHandleUpdateApplyInstallsFromTrustedRepository(t *testing.T) {
-	database, err := store.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	if err := database.SetAdmin(context.Background(), "admin", []byte("hash")); err != nil {
-		t.Fatal(err)
-	}
-	tokenHash := []byte("active-session")
-	if err := database.CreateSession(
-		context.Background(), 1, tokenHash, []byte("csrf"), time.Now().Add(time.Hour),
-		false,
-	); err != nil {
-		t.Fatal(err)
-	}
-	server := &Server{
-		store:            database,
-		logger:           regionTestLogger(),
-		updateRepository: update.DefaultRepository,
-		updateApply: func(_ context.Context, _ *slog.Logger, options update.Options, restart bool) (update.CheckResult, error) {
-			if options.Repo != update.DefaultRepository || restart {
-				t.Fatalf("apply options = %#v, restart = %v", options, restart)
-			}
-			return update.CheckResult{Applied: true, Latest: "9.9.9"}, nil
-		},
-	}
-	recorder := httptest.NewRecorder()
-	server.handleUpdateApply(recorder, httptest.NewRequest(http.MethodPost, "/apply", nil))
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body)
-	}
-	data := decodeData(t, recorder)
-	if data["applied"] != true || data["version"] != "9.9.9" || data["reauthentication_required"] != true {
-		t.Fatalf("apply data = %#v", data)
-	}
-	if _, err := database.SessionByTokenHash(context.Background(), tokenHash); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("session must be revoked after update, got %v", err)
-	}
-	expired := map[string]bool{}
-	for _, cookie := range recorder.Result().Cookies() {
-		if cookie.MaxAge < 0 {
-			expired[cookie.Name] = true
-		}
-	}
-	if !expired[sessionCookieName] || !expired[csrfCookieName] {
-		t.Fatalf("auth cookies were not expired: %#v", recorder.Result().Cookies())
 	}
 }
 

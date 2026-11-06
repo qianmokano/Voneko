@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"vocat/internal/exportproxy"
-	"vocat/internal/httpsmode"
 	"vocat/internal/store"
 )
 
@@ -23,10 +22,6 @@ func TestResetExperimentalRestoresDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := SetSMSHourlyLimit(ctx, database, 18); err != nil {
-		t.Fatal(err)
-	}
-	enabled, _ := json.Marshal(map[string]bool{"enabled": true})
-	if err := database.UpsertAppSetting(ctx, store.AppSetting{Key: httpsmode.SettingKey, Value: enabled}); err != nil {
 		t.Fatal(err)
 	}
 	if err := database.UpsertDevice(ctx, store.Device{ID: "modem-1", Name: "modem-1", NetworkEnabled: true}); err != nil {
@@ -46,16 +41,6 @@ func TestResetExperimentalRestoresDefaults(t *testing.T) {
 	}
 	if limit := SMSHourlyLimit(ctx, database); limit != DefaultSMSHourlyLimit {
 		t.Fatalf("SMS hourly limit = %d, want %d", limit, DefaultSMSHourlyLimit)
-	}
-	setting, err := database.AppSetting(ctx, httpsmode.SettingKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var document struct {
-		Enabled bool `json:"enabled"`
-	}
-	if err := json.Unmarshal(setting.Value, &document); err != nil || document.Enabled {
-		t.Fatalf("HTTPS setting = %s, error = %v", setting.Value, err)
 	}
 	device, err := database.Device(ctx, "modem-1")
 	if err != nil || device.NetworkEnabled {
