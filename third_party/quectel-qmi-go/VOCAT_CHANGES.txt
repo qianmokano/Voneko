@@ -1,0 +1,8 @@
+# Local changes
+
+Vendored from github.com/iniwex5/quectel-qmi-go v0.6.0 (MIT, see LICENSE).
+
+- Removed `cmd/` (example tools, unused by VoCat).
+- Added `pkg/qmi/transport_external.go`: `RegisterTransportOpener` lets the
+  caller supply a QMUX transport for device paths with a given prefix.
+- `pkg/qmi/transport.go`: `openRawTransport` consults registered openers first.

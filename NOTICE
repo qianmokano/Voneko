@@ -1,10 +1,21 @@
-VoCat uses the following Go module for native Qualcomm QMI support:
+VoCat uses the following third-party components.
 
-  github.com/iniwex5/quectel-qmi-go v0.6.0
+github.com/iniwex5/quectel-qmi-go v0.6.0 (native Qualcomm QMI support)
   Distribution: https://proxy.golang.org/github.com/iniwex5/quectel-qmi-go/@v/v0.6.0.zip
   Documentation and license metadata: https://pkg.go.dev/github.com/iniwex5/quectel-qmi-go@v0.6.0
   License: MIT
   Copyright: Copyright (c) 2026 iniwex5
+  Vendored with local modifications in third_party/quectel-qmi-go
+  (see third_party/quectel-qmi-go/VOCAT_CHANGES.txt).
+  Full license text: LICENSES/quectel-qmi-go-MIT.txt
 
-The full MIT license text is included in:
-LICENSES/quectel-qmi-go-MIT.txt
+github.com/google/gousb v1.1.3 (Go bindings for libusb)
+  License: Apache License 2.0
+  Copyright: Copyright 2013 Google Inc. and the gousb authors
+  Full license text: LICENSES/gousb-Apache-2.0.txt
+
+libusb 1.0 (user-space USB access on macOS)
+  License: GNU Lesser General Public License v2.1
+  libusb is linked dynamically and is not modified by VoCat; it can be
+  replaced with any compatible libusb-1.0 build.
+  Full license text: LICENSES/libusb-LGPL-2.1.txt

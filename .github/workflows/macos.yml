@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Install libusb
+        run: brew install libusb pkg-config
       - name: Vet
         run: go vet ./...
       - name: Test
