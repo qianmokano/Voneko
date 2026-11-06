@@ -130,7 +130,9 @@ func TestMCPBridgeAnswersCallsWhenDaemonIsDown(t *testing.T) {
 	defer cancel()
 	clientToBridge, bridgeStdin := io.Pipe()
 	bridgeToClient, bridgeStdout := io.Pipe()
-	go func() { _ = runMCPBridge(ctx, []string{"--socket", socketPath}, clientToBridge, bridgeStdout, io.Discard) }()
+	go func() {
+		_ = runMCPBridge(ctx, []string{"--socket", socketPath}, clientToBridge, bridgeStdout, io.Discard)
+	}()
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "0"}, nil)
 	_, err := client.Connect(ctx, &mcp.IOTransport{Reader: bridgeToClient, Writer: bridgeStdin}, nil)

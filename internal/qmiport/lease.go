@@ -1,4 +1,5 @@
-// Package qmiport coordinates access to native Linux WWAN QMI control ports.
+// Package qmiport coordinates access to QMI control ports (Linux WWAN nodes
+// and libusb QMI interfaces).
 package qmiport
 
 import (
@@ -11,6 +12,7 @@ import (
 	"syscall"
 
 	"vocat/internal/remoteproc"
+	"vocat/internal/usbdev"
 )
 
 type portHandle interface {
@@ -105,6 +107,11 @@ func (coordinator *coordinator) acquire(ctx context.Context, path string) (*Leas
 }
 
 func (coordinator *coordinator) ensureKeeper(path string, item *entry, observation remoteproc.Observation) error {
+	if usbdev.IsPath(path) {
+		// libusb interfaces have no device node to keep open: the claim lives
+		// in usbdev and is held by each client for its lifetime.
+		return nil
+	}
 	item.keeperMu.Lock()
 	defer item.keeperMu.Unlock()
 

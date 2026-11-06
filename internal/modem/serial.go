@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+
+	"vocat/internal/usbdev"
 )
 
 type SerialOpener struct {
@@ -31,6 +33,20 @@ func (opener SerialOpener) Open(ctx context.Context, port Port) (Client, error) 
 		}
 	}()
 
+	if usbdev.IsPath(path) {
+		rawPort, err := openUSBATTransport(path)
+		if err != nil {
+			return nil, fmt.Errorf("open USB AT port %s: %w", path, err)
+		}
+		session, err := NewSession(rawPort, opener.SessionOptions)
+		if err != nil {
+			_ = rawPort.Close()
+			return nil, err
+		}
+		session.setCloseHook(release)
+		leaseTransferred = true
+		return session, nil
+	}
 	if isNativeWWANATPath(path) {
 		rawPort, err := openNativeWWANATTransport(path)
 		if err != nil {
