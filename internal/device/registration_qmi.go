@@ -1,8 +1,11 @@
 package device
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/iniwex5/quectel-qmi-go/pkg/qmi"
 )
 
 type platformRegistration struct {
@@ -75,6 +78,28 @@ func parseQMIRegistration(output string) (platformRegistration, bool) {
 			mnc = "0" + mnc
 		}
 		result.PLMN = mcc + mnc
+	}
+	return result, true
+}
+
+// platformRegistrationFromServing converts a QMI NAS serving system. The QMI
+// registration states use the 3GPP +CREG numbering (0 not registered,
+// 1 home, 2 searching, 3 denied, 4 unknown, 5 roaming).
+func platformRegistrationFromServing(serving *qmi.ServingSystem) (platformRegistration, bool) {
+	if serving == nil || serving.RegistrationState > qmi.RegStateRoaming {
+		return platformRegistration{}, false
+	}
+	result := platformRegistration{
+		Status:     int(serving.RegistrationState),
+		PSAttached: serving.PSAttached,
+	}
+	if serving.MCC >= 100 && serving.MCC <= 999 && serving.MNC <= 999 {
+		// The serving-system TLV carries the MNC as a number without its
+		// width. Values below 100 are read as two digits, which is right for
+		// most networks; a three-digit MNC with a leading zero (some North
+		// American "0xx" codes) reads as its two-digit form.
+		mnc := fmt.Sprintf("%02d", serving.MNC)
+		result.PLMN = fmt.Sprintf("%03d", serving.MCC) + mnc
 	}
 	return result, true
 }
