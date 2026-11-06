@@ -31,7 +31,7 @@ jobs:
           go test -v ./internal/vowifi
 
       - name: Create Pull Request or commit updates
-        uses: peter-evans/create-pull-request@v6
+        uses: peter-evans/create-pull-request@v8
         with:
           commit-message: "chore(vowifi): sync Apple carrier bundles offline database"
           title: "chore(vowifi): sync Apple carrier bundles offline database"
