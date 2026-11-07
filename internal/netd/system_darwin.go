@@ -157,8 +157,21 @@ func runSetkey(script string) error {
 	return nil
 }
 
-// InstallIPsec applies the plan through PF_KEY.
-func (DarwinSystem) InstallIPsec(plan IPsecPlan) error { return runSetkey(plan.installScript()) }
+// InstallIPsec applies the plan through PF_KEY one entry at a time, so a
+// failure (for example an SPI that already exists) rolls back exactly the
+// entries this call added.
+func (DarwinSystem) InstallIPsec(plan IPsecPlan) error {
+	entries := plan.installEntries()
+	for index, entry := range entries {
+		if err := runSetkey(entry.add); err != nil {
+			for undo := index - 1; undo >= 0; undo-- {
+				_ = runSetkey(entries[undo].remove)
+			}
+			return err
+		}
+	}
+	return nil
+}
 
 // RemoveIPsec deletes every entry of the plan, tolerating ones already gone.
 func (DarwinSystem) RemoveIPsec(plan IPsecPlan) error {

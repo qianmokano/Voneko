@@ -171,20 +171,49 @@ func selector(address string, port int) string {
 	return address + "[" + strconv.Itoa(port) + "]"
 }
 
-// installScript renders setkey commands for a validated plan.
+// ipsecEntry is one setkey addition and the command that undoes it.
+type ipsecEntry struct{ add, remove string }
+
+func (plan IPsecPlan) saEntries() []ipsecEntry {
+	var entries []ipsecEntry
+	for _, sa := range plan.SAs {
+		add := fmt.Sprintf("add %s %s esp 0x%08x -m transport -u %d -r 32 -E %s", sa.Source, sa.Destination, sa.SPI, sa.ReqID, sa.Encryption)
+		if sa.EncryptionKey != "" {
+			add += " 0x" + strings.ToLower(sa.EncryptionKey)
+		}
+		add += fmt.Sprintf(" -A %s 0x%s;\n", sa.Integrity, strings.ToLower(sa.IntegrityKey))
+		entries = append(entries, ipsecEntry{
+			add:    add,
+			remove: fmt.Sprintf("delete %s %s esp 0x%08x;\n", sa.Source, sa.Destination, sa.SPI),
+		})
+	}
+	return entries
+}
+
+func (plan IPsecPlan) policyEntries() []ipsecEntry {
+	var entries []ipsecEntry
+	for _, policy := range plan.Policies {
+		selectors := fmt.Sprintf("%s %s %s -P %s",
+			selector(policy.Source, policy.SourcePort), selector(policy.Destination, policy.DestinationPort),
+			policy.Protocol, policy.Direction)
+		entries = append(entries, ipsecEntry{
+			add:    fmt.Sprintf("spdadd %s ipsec esp/transport//unique:%d;\n", selectors, policy.ReqID),
+			remove: "spddelete " + selectors + ";\n",
+		})
+	}
+	return entries
+}
+
+// installEntries lists additions in order: SAs, then the policies that
+// require them.
+func (plan IPsecPlan) installEntries() []ipsecEntry {
+	return append(plan.saEntries(), plan.policyEntries()...)
+}
+
 func (plan IPsecPlan) installScript() string {
 	var script strings.Builder
-	for _, sa := range plan.SAs {
-		fmt.Fprintf(&script, "add %s %s esp 0x%08x -m transport -u %d -r 32 -E %s", sa.Source, sa.Destination, sa.SPI, sa.ReqID, sa.Encryption)
-		if sa.EncryptionKey != "" {
-			script.WriteString(" 0x" + strings.ToLower(sa.EncryptionKey))
-		}
-		fmt.Fprintf(&script, " -A %s 0x%s;\n", sa.Integrity, strings.ToLower(sa.IntegrityKey))
-	}
-	for _, policy := range plan.Policies {
-		fmt.Fprintf(&script, "spdadd %s %s %s -P %s ipsec esp/transport//unique:%d;\n",
-			selector(policy.Source, policy.SourcePort), selector(policy.Destination, policy.DestinationPort),
-			policy.Protocol, policy.Direction, policy.ReqID)
+	for _, entry := range plan.installEntries() {
+		script.WriteString(entry.add)
 	}
 	return script.String()
 }
@@ -194,13 +223,11 @@ func (plan IPsecPlan) installScript() string {
 // SA's protection.
 func (plan IPsecPlan) removeScript() string {
 	var script strings.Builder
-	for _, sa := range plan.SAs {
-		fmt.Fprintf(&script, "delete %s %s esp 0x%08x;\n", sa.Source, sa.Destination, sa.SPI)
+	for _, entry := range plan.saEntries() {
+		script.WriteString(entry.remove)
 	}
-	for _, policy := range plan.Policies {
-		fmt.Fprintf(&script, "spddelete %s %s %s -P %s;\n",
-			selector(policy.Source, policy.SourcePort), selector(policy.Destination, policy.DestinationPort),
-			policy.Protocol, policy.Direction)
+	for _, entry := range plan.policyEntries() {
+		script.WriteString(entry.remove)
 	}
 	return script.String()
 }
