@@ -131,3 +131,50 @@ func TestSIMPowerUpAttemptedAfterUnconfirmedPowerDown(t *testing.T) {
 	}
 	client.assertDone(t)
 }
+
+// poisonOnSessionClosed models modem.Session: a ErrSessionClosed result marks
+// the session poisoned until the manager closes and reopens it.
+type poisonOnSessionClosed struct {
+	*transcriptClient
+	poisoned bool
+}
+
+func (client *poisonOnSessionClosed) Execute(ctx context.Context, command string) (modem.Response, error) {
+	response, err := client.transcriptClient.Execute(ctx, command)
+	if errors.Is(err, modem.ErrSessionClosed) {
+		client.poisoned = true
+	}
+	return response, err
+}
+
+func (client *poisonOnSessionClosed) Poisoned() bool { return client.poisoned }
+
+func (client *poisonOnSessionClosed) Close() error {
+	client.poisoned = false
+	return client.transcriptClient.Close()
+}
+
+// After a profile switch the first AT command can find a stale response and
+// close the session. Keeping RF off must reopen it instead of failing the
+// already-verified switch.
+func TestSetFlightReopensSessionPoisonedByStaleResponse(t *testing.T) {
+	transcript := &transcriptClient{steps: []clientStep{
+		{command: "AT+CFUN?", err: fmt.Errorf("%w: stale response never completed", modem.ErrSessionClosed)},
+		{command: "AT+CFUN?", response: okResponse("+CFUN: 4")},
+		// SetFlight confirms the unchanged mode on the reopened session.
+		{command: "AT+CFUN?", response: okResponse("+CFUN: 4")},
+	}}
+	client := &poisonOnSessionClosed{transcriptClient: transcript}
+	manager, id := newStartedTestManager(t, client)
+	result, err := manager.SetFlight(context.Background(), id, true)
+	if err != nil {
+		t.Fatalf("SetFlight after stale response: %v", err)
+	}
+	if !result.RadioOff {
+		t.Fatalf("result = %+v, want RF off", result)
+	}
+	if transcript.closeCount != 1 {
+		t.Fatalf("poisoned session closed %d times, want 1", transcript.closeCount)
+	}
+	transcript.assertDone(t)
+}
