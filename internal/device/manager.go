@@ -136,6 +136,7 @@ type managedDevice struct {
 	dataSession          qmiDataSession
 	dataSessionHandle    uint32
 	dataSessionControl   string
+	dataHost             dataHostLink // platform host path of the QMI call (darwin utun bridge)
 	atHostSession        atHostDataSession
 	dataBackend          string // selected backend, retained while its session is disconnected
 	dataEventCancel      context.CancelFunc
