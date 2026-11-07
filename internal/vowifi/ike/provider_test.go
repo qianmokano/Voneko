@@ -377,7 +377,7 @@ func TestProviderVodafoneFirstAuthIsEAPOnlyAndRequestsIMSAPN(t *testing.T) {
 	if !errors.Is(err, errFirstAuthObserved) {
 		t.Fatalf("Start() error = %v, want capture sentinel", err)
 	}
-	if capture.calls != 2 || capture.floated || aka.calls != 0 {
+	if capture.calls != 2 || capture.floated != platformRequiresUDPEncapsulation || aka.calls != 0 {
 		t.Fatalf("capture calls=%d floated=%v AKA calls=%d", capture.calls, capture.floated, aka.calls)
 	}
 }
@@ -420,7 +420,7 @@ func TestProviderRetriesIKEInitAfterCookie(t *testing.T) {
 	if !errors.Is(err, errFirstAuthObserved) {
 		t.Fatalf("Start() error = %v, want capture sentinel", err)
 	}
-	if capture.calls != 3 || !capture.cookieSeen || capture.floated || aka.calls != 0 {
+	if capture.calls != 3 || !capture.cookieSeen || capture.floated != platformRequiresUDPEncapsulation || aka.calls != 0 {
 		t.Fatalf("capture calls=%d cookie_seen=%v floated=%v AKA calls=%d", capture.calls, capture.cookieSeen, capture.floated, aka.calls)
 	}
 }

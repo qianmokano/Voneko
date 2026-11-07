@@ -177,6 +177,15 @@ func (provider *Provider) start(ctx context.Context, request vowifi.TunnelReques
 	if err != nil {
 		return nil, err
 	}
+	if platformRequiresUDPEncapsulation {
+		// A source hash that cannot match makes the responder treat us as
+		// NATed, so both sides use ESP-in-UDP (RFC 7296 2.23). User-space ESP
+		// cannot receive raw protocol-50 packets.
+		sourceHash = make([]byte, len(sourceHash))
+		if _, err := io.ReadFull(provider.config.Random, sourceHash); err != nil {
+			return nil, fmt.Errorf("ike: generate forced NAT detection hash: %w", err)
+		}
+	}
 	destinationHash, err := natDetectionHash(initiatorSPI, [8]byte{}, remoteAddress.IP, uint16(remoteAddress.Port))
 	if err != nil {
 		return nil, err
@@ -300,7 +309,7 @@ func (provider *Provider) start(ctx context.Context, request vowifi.TunnelReques
 	if err != nil {
 		return nil, err
 	}
-	if request.Proxy.Mode == vowifi.ProxyModeSOCKS5 {
+	if request.Proxy.Mode == vowifi.ProxyModeSOCKS5 || platformRequiresUDPEncapsulation {
 		natDetected = true
 	}
 	if natDetected {

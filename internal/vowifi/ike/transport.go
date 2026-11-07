@@ -210,6 +210,7 @@ func newDirectUDP(ctx context.Context, config transportConfig, remote *net.UDPAd
 
 func (transport *directUDP) dial(ctx context.Context, bind4500 bool) error {
 	dialer := *transport.config.Dialer
+	bindDirectDialer(&dialer, transport.remote)
 	if bind4500 {
 		localIP := net.IP(nil)
 		if transport.conn != nil {
