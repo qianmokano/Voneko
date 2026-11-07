@@ -1,38 +1,43 @@
 import SwiftUI
 import VoCatKit
 
+/// Device list → detail, pushed inside the split view's detail column (the
+/// system sidebar stays the only sidebar, as in macOS 26's own apps).
 struct DevicesView: View {
     @Environment(AppModel.self) private var model
-    @State private var selection: Device.ID?
+    @State private var path: [Device.ID] = []
 
     var body: some View {
-        HSplitView {
-            List(model.devices, selection: $selection) { device in
-                DeviceRow(device: device).tag(device.id)
+        NavigationStack(path: $path) {
+            List {
+                ForEach(model.devices) { device in
+                    NavigationLink(value: device.id) {
+                        DeviceRow(device: device)
+                    }
+                }
             }
-            .frame(minWidth: 240, idealWidth: 280, maxWidth: 360)
+            .listStyle(.inset)
             .overlay {
                 if model.devices.isEmpty {
                     ContentUnavailableView("未发现设备", systemImage: "simcard", description: Text("插入模组后会自动出现在这里。"))
                 }
             }
-
-            Group {
-                if let device = model.device(id: selection) {
+            .navigationTitle("设备")
+            .navigationSubtitle(summary)
+            .toolbar { RefreshToolbarItem() }
+            .navigationDestination(for: Device.ID.self) { id in
+                if let device = model.device(id: id) {
                     DeviceDetailView(device: device)
                 } else {
-                    ContentUnavailableView("选择一个设备", systemImage: "sidebar.left")
+                    ContentUnavailableView("设备已断开", systemImage: "simcard.slash")
                 }
             }
-            .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationTitle("设备")
-        .onAppear {
-            if selection == nil { selection = model.devices.first?.id }
-        }
-        .onChange(of: model.devices.map(\.id)) { _, ids in
-            if selection == nil || !ids.contains(selection!) { selection = ids.first }
-        }
+    }
+
+    private var summary: String {
+        let online = model.devices.filter(\.healthy).count
+        return String(localized: "\(online)/\(model.devices.count) 台在线")
     }
 }
 
@@ -40,22 +45,29 @@ struct DeviceRow: View {
     let device: Device
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: "simcard.fill")
-                .font(.title3)
+                .font(.title2)
                 .foregroundStyle(device.displayStatus.color)
+                .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(device.name).font(.body.weight(.medium))
-                HStack(spacing: 6) {
-                    Text(device.operatorName)
-                    if let mode = device.modem?.networkMode, !mode.isEmpty { Text(mode) }
-                    if device.vowifiRuntime?.smsReady == true { Image(systemName: "wifi") }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Text(device.name).font(.headline)
+                Text(rowSummary).font(.subheadline).foregroundStyle(.secondary)
             }
+            Spacer()
+            if device.vowifiRuntime?.smsReady == true {
+                Label("VoWiFi", systemImage: "wifi").font(.caption).foregroundStyle(.secondary)
+            }
+            SignalLabel(dbm: device.modem?.signalDbm).font(.caption).foregroundStyle(.secondary)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 6)
+    }
+
+    private var rowSummary: String {
+        var parts = [device.operatorName]
+        if let mode = device.modem?.networkMode, !mode.isEmpty { parts.append(mode) }
+        if let model = device.modem?.model, !model.isEmpty { parts.append(model) }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -64,144 +76,119 @@ struct DeviceDetailView: View {
     let device: Device
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                if let error = model.lastActionError {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                        .font(.callout)
-                }
-                cellularCard
-                vowifiCard
-                simCard
-                dataCard
-            }
-            .padding(20)
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(device.name).font(.title.weight(.semibold))
-                if let model = device.modem?.model, !model.isEmpty {
-                    Text(model).foregroundStyle(.secondary)
+        Form {
+            if let error = model.lastActionError {
+                Section {
+                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                 }
             }
-            GlassGroup {
-                HStack(spacing: 8) {
-                    StatusChip(title: device.healthy ? "在线" : "离线", status: device.healthy ? .good : .bad)
-                    StatusChip(title: registrationTitle, status: device.registrationStateLabel == "registered" ? .good : .neutral)
-                    if device.flightMode == true {
-                        StatusChip(title: "飞行模式", status: .neutral, systemImage: "airplane")
-                    }
-                    if device.modem?.serviceBlocked == true {
-                        StatusChip(title: "服务受限", status: .bad, systemImage: "hand.raised")
-                    }
-                }
+            Section("蜂窝网络") { cellular }
+            Section {
+                vowifi
+            } header: {
+                Text("VoWiFi")
             }
+            Section("SIM") { sim }
+            Section("数据连接") { data }
         }
-    }
-
-    private var registrationTitle: LocalizedStringKey {
-        switch device.registrationStateLabel {
-        case "registered": "蜂窝已注册"
-        case "searching": "正在搜索网络"
-        case "denied": "注册被拒绝"
-        default: "蜂窝未注册"
-        }
-    }
-
-    private var cellularCard: some View {
-        let modem = device.modem
-        return VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "蜂窝网络", systemImage: "antenna.radiowaves.left.and.right")
-            LabeledValue(label: "运营商", value: device.operatorName)
-            LabeledValue(label: "网络制式", value: [modem?.networkMode, modem?.networkDuplex].compactMap { $0 }.joined(separator: " "))
-            LabeledValue(label: "频段", value: modem?.radioBand.map { band in
-                modem?.radioChannel.map { "\(band) · \($0)" } ?? band
-            })
-            LabeledContent("信号") { SignalLabel(dbm: modem?.signalDbm) }
-            LabeledValue(label: "RSRP / RSRQ / SINR", value: [
-                modem?.signalRsrp.map { "\($0)" },
-                modem?.signalRsrq.map { "\($0)" },
-                modem?.signalSinr.map { "\($0)" },
-            ].map { $0 ?? "—" }.joined(separator: " / "))
-        }
-        .vocatCard()
-    }
-
-    private var vowifiCard: some View {
-        let runtime = device.vowifiRuntime
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                SectionHeader(title: "VoWiFi", systemImage: "wifi")
-                Spacer()
-                Toggle("启用 VoWiFi", isOn: Binding(
+        .formStyle(.grouped)
+        .navigationTitle(device.name)
+        .navigationSubtitle(statusSubtitle)
+        .toolbar {
+            ToolbarItem {
+                Toggle(isOn: Binding(
                     get: { device.vowifiEnabled ?? false },
                     set: { enabled in Task { await model.setVoWiFi(device, enabled: enabled) } }
-                ))
-                .toggleStyle(.switch)
-                .labelsHidden()
-            }
-            if let runtime, device.vowifiEnabled == true {
-                StatusChip(title: runtime.phaseTitle, status: runtime.status)
-                HStack(spacing: 14) {
-                    ReadinessStep(title: "SIM", done: runtime.simReady)
-                    ReadinessStep(title: "接入", done: runtime.accessReady)
-                    ReadinessStep(title: "隧道", done: runtime.tunnelReady)
-                    ReadinessStep(title: "IMS", done: runtime.imsReady)
-                    ReadinessStep(title: "SMS", done: runtime.smsReady)
+                )) {
+                    Label("VoWiFi", systemImage: "wifi")
                 }
-                .padding(.vertical, 4)
-                LabeledValue(label: "ePDG", value: runtime.tunnel?.epdg)
-                LabeledValue(label: "连接方式", value: runtime.tunnel?.proxyMode)
-                LabeledValue(label: "运营商配置", value: runtime.carrierProfile)
-                if let error = runtime.lastError, !error.isEmpty {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
-                }
-            } else {
-                Text("VoWiFi 未启用。").foregroundStyle(.secondary)
+                .help("启用或关闭此设备的 VoWiFi")
             }
+            RefreshToolbarItem()
         }
-        .vocatCard()
     }
 
-    private var simCard: some View {
+    private var statusSubtitle: String {
+        var parts: [String] = [device.healthy ? String(localized: "在线") : String(localized: "离线")]
+        switch device.registrationStateLabel {
+        case "registered": parts.append(String(localized: "蜂窝已注册"))
+        case "searching": parts.append(String(localized: "正在搜索网络"))
+        case "denied": parts.append(String(localized: "注册被拒绝"))
+        default: break
+        }
+        if device.flightMode == true { parts.append(String(localized: "飞行模式")) }
+        if device.modem?.serviceBlocked == true { parts.append(String(localized: "服务受限")) }
+        return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private var cellular: some View {
         let modem = device.modem
-        return VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "SIM", systemImage: "simcard")
-            LabeledValue(label: "状态", value: modem?.simInserted == true ? String(localized: "已插入") : String(localized: "未插入"))
-            LabeledValue(label: "归属国家/地区", value: modem?.cardCountry ?? modem?.cardMcc)
-            MaskedIdentifier(label: "手机号", value: modem?.phoneNumber)
-            MaskedIdentifier(label: "ICCID", value: modem?.iccid)
-            MaskedIdentifier(label: "IMSI", value: modem?.imsi)
-            MaskedIdentifier(label: "IMEI", value: modem?.imei)
-            LabeledValue(label: "eSIM 通道", value: device.esimTransport)
-        }
-        .vocatCard()
+        LabeledValue(label: "运营商", value: device.operatorName)
+        LabeledValue(label: "网络制式", value: [modem?.networkMode, modem?.networkDuplex].compactMap { $0 }.joined(separator: " "))
+        LabeledValue(label: "频段", value: modem?.radioBand.map { band in
+            modem?.radioChannel.map { "\(band) · \($0)" } ?? band
+        })
+        LabeledContent("信号") { SignalLabel(dbm: modem?.signalDbm) }
+        LabeledValue(label: "RSRP / RSRQ / SINR", value: [
+            modem?.signalRsrp.map { "\($0)" },
+            modem?.signalRsrq.map { "\($0)" },
+            modem?.signalSinr.map { "\($0)" },
+        ].map { $0 ?? "—" }.joined(separator: " / "))
     }
 
-    private var dataCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "数据连接", systemImage: "arrow.up.arrow.down")
-            LabeledValue(label: "状态", value: dataStatus)
-            LabeledValue(label: "接口", value: device.interface)
-            LabeledValue(label: "内网 IP", value: device.privateIp)
-            LabeledValue(label: "公网 IP", value: device.publicIp)
-            if let error = device.networkError, !error.isEmpty {
-                Text(error).font(.caption).foregroundStyle(.red)
+    @ViewBuilder
+    private var vowifi: some View {
+        if let runtime = device.vowifiRuntime, device.vowifiEnabled == true {
+            LabeledContent("状态") {
+                Label {
+                    Text(runtime.phaseTitle)
+                } icon: {
+                    Circle().fill(runtime.status.color).frame(width: 8, height: 8)
+                }
             }
+            HStack(spacing: 0) {
+                ReadinessStep(title: "SIM", done: runtime.simReady)
+                ReadinessStep(title: "接入", done: runtime.accessReady)
+                ReadinessStep(title: "隧道", done: runtime.tunnelReady)
+                ReadinessStep(title: "IMS", done: runtime.imsReady)
+                ReadinessStep(title: "SMS", done: runtime.smsReady)
+            }
+            .frame(maxWidth: .infinity)
+            LabeledValue(label: "ePDG", value: runtime.tunnel?.epdg)
+            LabeledValue(label: "连接方式", value: runtime.tunnel?.proxyMode)
+            LabeledValue(label: "运营商配置", value: runtime.carrierProfile)
+            if let error = runtime.lastError, !error.isEmpty {
+                Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled)
+            }
+        } else {
+            Text("VoWiFi 未启用。可在工具栏中打开。").foregroundStyle(.secondary)
         }
-        .vocatCard()
     }
-}
 
-extension DeviceDetailView {
+    @ViewBuilder
+    private var sim: some View {
+        let modem = device.modem
+        LabeledValue(label: "状态", value: modem?.simInserted == true ? String(localized: "已插入") : String(localized: "未插入"))
+        LabeledValue(label: "归属国家/地区", value: modem?.cardCountry ?? modem?.cardMcc)
+        MaskedIdentifier(label: "手机号", value: modem?.phoneNumber)
+        MaskedIdentifier(label: "ICCID", value: modem?.iccid)
+        MaskedIdentifier(label: "IMSI", value: modem?.imsi)
+        MaskedIdentifier(label: "IMEI", value: modem?.imei)
+        LabeledValue(label: "eSIM 通道", value: device.esimTransport)
+    }
+
+    @ViewBuilder
+    private var data: some View {
+        LabeledValue(label: "状态", value: dataStatus)
+        LabeledValue(label: "接口", value: device.interface)
+        LabeledValue(label: "内网 IP", value: device.privateIp)
+        LabeledValue(label: "公网 IP", value: device.publicIp)
+        if let error = device.networkError, !error.isEmpty {
+            Text(error).font(.caption).foregroundStyle(.red)
+        }
+    }
+
     var dataStatus: String {
         if device.networkConnected == true { return String(localized: "已连接") }
         switch device.networkPhase {
@@ -226,6 +213,25 @@ struct ReadinessStep: View {
                 .font(.title3)
             Text(title).font(.caption2).foregroundStyle(.secondary)
         }
-        .frame(minWidth: 40)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Toolbar refresh; on macOS 26 the system draws it as a glass button.
+struct RefreshToolbarItem: ToolbarContent {
+    @Environment(AppModel.self) private var model
+
+    var body: some ToolbarContent {
+        ToolbarItem {
+            Button {
+                Task {
+                    await model.refreshDevices()
+                    await model.refreshDashboard()
+                }
+            } label: {
+                Label("刷新", systemImage: "arrow.clockwise")
+            }
+            .keyboardShortcut("r")
+        }
     }
 }
