@@ -33,6 +33,10 @@ final class AppModel {
     private(set) var rxHistory: [Sample] = []
     private(set) var txHistory: [Sample] = []
     private(set) var smsContacts: [SMSContact] = []
+    /// Installed plugins; empty with `pluginsAvailable == false` when the
+    /// daemon runs without its plugin manager (developer mode off).
+    private(set) var plugins: [InstalledPlugin] = []
+    private(set) var pluginsAvailable = false
     var lastActionError: String?
 
     private var sampleCounter = 0
@@ -46,6 +50,7 @@ final class AppModel {
     func start() {
         guard pollTask == nil else { return }
         pollTask = Task { [weak self] in
+            await self?.refreshPlugins()
             while !Task.isCancelled {
                 await self?.refreshDevices()
                 await self?.refreshSMSContacts()
@@ -89,6 +94,25 @@ final class AppModel {
     }
 
     /// Conversations, newest first; drives the SMS list and the unread badge.
+    func refreshPlugins() async {
+        do {
+            plugins = try await client.plugins().sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            pluginsAvailable = true
+        } catch VoCatError.api(_, "extensions_unavailable", _) {
+            plugins = []
+            pluginsAvailable = false
+        } catch {
+            // Keep the last list on transient failures.
+        }
+    }
+
+    /// Enabled contributions at `location`, with their plugin.
+    func pluginContributions(at location: String) -> [(plugin: InstalledPlugin, contribution: PluginContribution)] {
+        plugins.filter(\.enabled).flatMap { plugin in
+            (plugin.contributions ?? []).filter { $0.location == location }.map { (plugin, $0) }
+        }
+    }
+
     func refreshSMSContacts() async {
         guard connection == .online else { return }
         do {

@@ -156,7 +156,30 @@ public final class VoCatClient: Sendable {
         }
     }
 
-    private func perform(method: String, path: String, body: [UInt8]?) async throws -> (HTTPResponseHead, [UInt8]) {
+    /// A request whose response is returned undecoded. `path` is used as
+    /// given (no `/api` prefix), for plugin assets and plugin API calls.
+    public func raw(
+        _ method: String, _ path: String, body: [UInt8]? = nil,
+        contentType: String = "application/json", accept: String = "*/*"
+    ) async throws -> (head: HTTPResponseHead, body: [UInt8]) {
+        try await perform(method: method, path: path, body: body, contentType: contentType, accept: accept)
+    }
+
+    /// POSTs a body that is not JSON (multipart uploads) and decodes the
+    /// JSON reply.
+    public func upload<T: Decodable & Sendable>(
+        _ path: String, body: [UInt8], contentType: String, as type: T.Type = T.self
+    ) async throws -> T {
+        let (head, payload) = try await perform(
+            method: "POST", path: Self.apiPath(path), body: body, contentType: contentType, accept: "application/json"
+        )
+        return try Self.decode(T.self, status: head.status, body: payload)
+    }
+
+    private func perform(
+        method: String, path: String, body: [UInt8]?,
+        contentType: String = "application/json", accept: String = "application/json"
+    ) async throws -> (HTTPResponseHead, [UInt8]) {
         let socketPath = socketPath
         let timeout = timeout
         let holder = SocketHolder()
@@ -167,7 +190,9 @@ public final class VoCatClient: Sendable {
                         let socket = try UnixSocket(path: socketPath, timeout: timeout)
                         holder.set(socket)
                         defer { socket.close() }
-                        try socket.write(HTTPRequest.encode(method: method, path: path, body: body, accept: "application/json"))
+                        try socket.write(HTTPRequest.encode(
+                            method: method, path: path, body: body, accept: accept, contentType: contentType
+                        ))
                         var reader = HTTPReader(source: socket)
                         let head = try reader.readHead()
                         let payload = try reader.readBody()
