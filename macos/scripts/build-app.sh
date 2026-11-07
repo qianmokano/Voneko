@@ -36,8 +36,6 @@ fi
 # SwiftUI app.
 (cd "$package" && swift build -c "$config" --product VoCat)
 bin=$(cd "$package" && swift build -c "$config" --show-bin-path)
-products=$(find "$package/.build" -maxdepth 4 -type d -name VoCat_VoCat.bundle -path "*$( [ "$config" = release ] && echo Release || echo Debug )*" | head -1)
-[ -n "$products" ] || products=$bin/VoCat_VoCat.bundle
 
 # Go binaries.
 stage=$(mktemp -d)
@@ -54,7 +52,11 @@ mkdir -p "$contents/MacOS" "$contents/Helpers" "$contents/Frameworks" "$contents
 cp "$bin/VoCat" "$contents/MacOS/VoCat"
 cp "$stage/vocat" "$contents/Helpers/vocat"
 cp "$stage/vocat-netd" "$contents/Helpers/vocat-netd"
-cp -R "$products/Contents/Resources/"*.lproj "$contents/Resources/"
+# Compile the string catalog into the main bundle, where SwiftUI looks up
+# strings. (Only Swift Build compiles it; the native build system copies the
+# raw catalog.)
+xcrun xcstringstool compile "$package/Sources/VoCat/Resources/Localizable.xcstrings" --output-directory "$contents/Resources"
+ls -d "$contents/Resources/"*.lproj >/dev/null
 cp "$repo/macos/launchd/bundle/com.vocat.agent.plist" "$contents/Library/LaunchAgents/"
 cp "$repo/macos/launchd/bundle/com.vocat.netd.plist" "$contents/Library/LaunchDaemons/"
 mkdir -p "$contents/Resources/Licenses"
