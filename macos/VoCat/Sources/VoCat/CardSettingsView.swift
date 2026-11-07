@@ -39,104 +39,12 @@ struct CardSettingsView: View {
                 Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary) }
             }
             if let iccid {
-                Section {
-                    MaskedIdentifier(label: "ICCID", value: iccid)
-                    LabeledContent("本机号码") {
-                        HStack {
-                            if let number = policy?.customPhoneNumber, !number.isEmpty {
-                                MaskedValue(value: number)
-                            } else {
-                                Text("未设置").foregroundStyle(.secondary)
-                            }
-                            Button("修改…") {
-                                numberText = policy?.customPhoneNumber ?? ""
-                                editingNumber = true
-                            }
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                } header: {
-                    Text("SIM 卡")
-                } footer: {
-                    Text("SIM 没有写入号码时，可以手动填写，用于短信和通知中显示。这些设置跟随 SIM 卡，换到其他设备也会生效。")
-                        .foregroundStyle(.secondary)
-                }
-
-                Section {
-                    LabeledContent("当前 APN", value: currentAPNText)
-                    ForEach(profiles) { profile in
-                        apnRow(profile)
-                    }
-                    HStack {
-                        if policy?.apn?.isEmpty == false {
-                            Button("恢复模组默认") { Task { await update(CardPolicyChange(apn: "")) } }
-                                .buttonStyle(.borderless)
-                                .disabled(busy)
-                        }
-                        Spacer()
-                        Button("添加 APN…") { editing = APNEditing(id: nil, draft: CardAPNProfileDraft(), hasPassword: false) }
-                    }
-                } header: {
-                    Text("蜂窝数据 APN")
-                } footer: {
-                    Text("下次建立蜂窝数据连接时使用。").foregroundStyle(.secondary)
-                }
-
-                if !modemAPNs.isEmpty {
-                    Section("模组中的 PDP 上下文") {
-                        ForEach(modemAPNs) { apn in
-                            LabeledContent("CID \(apn.cid)") {
-                                Text([apn.apn.isEmpty ? "—" : apn.apn, apn.ipVersion].compactMap { $0 }.joined(separator: " · ")).monospaced()
-                            }
-                        }
-                    }
-                }
-
-                Section {
-                    Picker("MBN 配置", selection: Binding(
-                        get: { policy?.mbnProfile ?? "" },
-                        set: { value in if value != (policy?.mbnProfile ?? "") { pendingMBN = value } }
-                    )) {
-                        ForEach(Self.mbnOptions, id: \.value) { option in
-                            Text(option.label).tag(option.value)
-                        }
-                        if let custom = policy?.mbnProfile, !custom.isEmpty, !Self.mbnOptions.contains(where: { $0.value == custom }) {
-                            Text(custom).tag(custom)
-                        }
-                    }
-                    .disabled(busy)
-                } header: {
-                    Text("运营商配置 (MBN)")
-                } footer: {
-                    Text("MBN 决定模组的 VoLTE、频段等运营商参数。插入此卡时立即生效，可能会重启模组。").foregroundStyle(.secondary)
-                }
+                simSection(iccid)
+                apnSection
+                pdpSection
+                mbnSection
             }
-
-            Section {
-                if let ims {
-                    Picker("模式", selection: Binding(
-                        get: { ims.mode ?? "mbn_default" },
-                        set: { value in if value != ims.mode { pendingIMS = value } }
-                    )) {
-                        Text("跟随 MBN").tag("mbn_default")
-                        Text("强制开启").tag("force_enabled")
-                        Text("强制关闭").tag("force_disabled")
-                    }
-                    .disabled(busy || ims.supported == false || ims.rebooting == true)
-                    LabeledContent("IMS 注册", value: ims.registered == true ? String(localized: "已注册") : String(localized: "未注册"))
-                    LabeledContent("支持 VoLTE", value: ims.voltecapable == true ? String(localized: "是") : String(localized: "否"))
-                    LabeledContent("电路域 (CS)", value: ims.csRegistered == true ? String(localized: "已注册") : String(localized: "未注册"))
-                    if ims.rebooting == true {
-                        Label("模组正在重启以应用设置…", systemImage: "arrow.clockwise").foregroundStyle(.orange)
-                    }
-                } else {
-                    Text("此模组不支持查询蜂窝 IMS。").foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("蜂窝 IMS (VoLTE)")
-            } footer: {
-                Text("只影响蜂窝网络下的 IMS，与 VoWiFi 无关。").foregroundStyle(.secondary)
-            }
+            imsSection
         }
         .formStyle(.grouped)
         .navigationTitle("SIM 卡设置")
@@ -190,6 +98,119 @@ struct CardSettingsView: View {
         ) { profile in
             Button("删除", role: .destructive) { Task { await delete(profile) } }
         }
+    }
+
+    private func simSection(_ iccid: String) -> some View {
+    Section {
+        MaskedIdentifier(label: "ICCID", value: iccid)
+        LabeledContent("本机号码") {
+            HStack {
+                if let number = policy?.customPhoneNumber, !number.isEmpty {
+                    MaskedValue(value: number)
+                } else {
+                    Text("未设置").foregroundStyle(.secondary)
+                }
+                Button("修改…") {
+                    numberText = policy?.customPhoneNumber ?? ""
+                    editingNumber = true
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+    } header: {
+        Text("SIM 卡")
+    } footer: {
+        Text("SIM 没有写入号码时，可以手动填写，用于短信和通知中显示。这些设置跟随 SIM 卡，换到其他设备也会生效。")
+            .foregroundStyle(.secondary)
+    }
+
+    }
+
+    private var apnSection: some View {
+    Section {
+        LabeledContent("当前 APN", value: currentAPNText)
+        ForEach(profiles) { profile in
+            apnRow(profile)
+        }
+        HStack {
+            if policy?.apn?.isEmpty == false {
+                Button("恢复模组默认") { Task { await update(CardPolicyChange(apn: "")) } }
+                    .buttonStyle(.borderless)
+                    .disabled(busy)
+            }
+            Spacer()
+            Button("添加 APN…") { editing = APNEditing(id: nil, draft: CardAPNProfileDraft(), hasPassword: false) }
+        }
+    } header: {
+        Text("蜂窝数据 APN")
+    } footer: {
+        Text("下次建立蜂窝数据连接时使用。").foregroundStyle(.secondary)
+    }
+
+    }
+
+    @ViewBuilder
+    private var pdpSection: some View {
+    if !modemAPNs.isEmpty {
+        Section("模组中的 PDP 上下文") {
+            ForEach(modemAPNs) { apn in
+                LabeledContent("CID \(apn.cid)") {
+                    Text([apn.apn.isEmpty ? "—" : apn.apn, apn.ipVersion].compactMap { $0 }.joined(separator: " · ")).monospaced()
+                }
+            }
+        }
+    }
+
+    }
+
+    private var mbnSection: some View {
+    Section {
+        Picker("MBN 配置", selection: Binding(
+            get: { policy?.mbnProfile ?? "" },
+            set: { value in if value != (policy?.mbnProfile ?? "") { pendingMBN = value } }
+        )) {
+            ForEach(Self.mbnOptions, id: \.value) { option in
+                Text(option.label).tag(option.value)
+            }
+            if let custom = policy?.mbnProfile, !custom.isEmpty, !Self.mbnOptions.contains(where: { $0.value == custom }) {
+                Text(custom).tag(custom)
+            }
+        }
+        .disabled(busy)
+    } header: {
+        Text("运营商配置 (MBN)")
+    } footer: {
+        Text("MBN 决定模组的 VoLTE、频段等运营商参数。插入此卡时立即生效，可能会重启模组。").foregroundStyle(.secondary)
+    }
+    }
+
+    @ViewBuilder
+    private var imsSection: some View {
+        Section {
+            if let ims {
+                Picker("模式", selection: Binding(
+                    get: { ims.mode ?? "mbn_default" },
+                    set: { value in if value != ims.mode { pendingIMS = value } }
+                )) {
+                    Text("跟随 MBN").tag("mbn_default")
+                    Text("强制开启").tag("force_enabled")
+                    Text("强制关闭").tag("force_disabled")
+                }
+                .disabled(busy || ims.supported == false || ims.rebooting == true)
+                LabeledContent("IMS 注册", value: ims.registered == true ? String(localized: "已注册") : String(localized: "未注册"))
+                LabeledContent("支持 VoLTE", value: ims.voltecapable == true ? String(localized: "是") : String(localized: "否"))
+                LabeledContent("电路域 (CS)", value: ims.csRegistered == true ? String(localized: "已注册") : String(localized: "未注册"))
+                if ims.rebooting == true {
+                    Label("模组正在重启以应用设置…", systemImage: "arrow.clockwise").foregroundStyle(.orange)
+                }
+            } else {
+                Text("此模组不支持查询蜂窝 IMS。").foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("蜂窝 IMS (VoLTE)")
+        } footer: {
+            Text("只影响蜂窝网络下的 IMS，与 VoWiFi 无关。").foregroundStyle(.secondary)
+    }
     }
 
     private var currentAPNText: String {
