@@ -88,17 +88,18 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         Form {
+            AppLanguageSection()
             Section {
                 if let binding = Binding($preferences.value) {
-                    Picker("语言", selection: binding.language) {
+                    Picker("通知语言", selection: binding.language) {
                         Text("中文").tag("zh")
                         Text("English").tag("en")
                     }
                 }
             } header: {
-                Text("语言")
+                Text("后台服务")
             } footer: {
-                Text("后台生成的通知和 Telegram 消息使用此语言。").foregroundStyle(.secondary)
+                Text("后台服务生成的通知、Telegram 消息和错误提示使用此语言。").foregroundStyle(.secondary)
             }
             Section {
                 SaveBar(dirty: preferences.dirty, saving: preferences.saving, error: preferences.error, notice: preferences.notice) {
