@@ -15,6 +15,7 @@ let package = Package(
         .executableTarget(
             name: "VoCat",
             dependencies: ["VoCatKit"],
+            resources: [.process("Resources")],
             linkerSettings: [
                 // SwiftPM records the deployment target (15.0) as the SDK
                 // version, which makes macOS run the app in compatibility mode
