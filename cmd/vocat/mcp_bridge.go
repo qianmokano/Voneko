@@ -26,7 +26,7 @@ const mcpBridgeHost = "http://vocatd"
 // socket. Messages are relayed verbatim in both directions, so every tool the
 // daemon exposes is available unchanged:
 //
-//	claude mcp add vocat -- /Applications/VoCat.app/Contents/MacOS/vocat mcp
+//	claude mcp add vocat -- /Applications/VoCat.app/Contents/Helpers/vocat mcp
 func runMCPBridge(ctx context.Context, args []string, stdin io.ReadCloser, stdout io.WriteCloser, stderr io.Writer) error {
 	flags := flag.NewFlagSet("vocat mcp", flag.ContinueOnError)
 	flags.SetOutput(stderr)

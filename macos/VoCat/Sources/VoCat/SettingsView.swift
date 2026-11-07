@@ -9,6 +9,7 @@ struct SettingsView: View {
             Tab("短信与 VoWiFi", systemImage: "message") { MessagingSettingsView() }
             Tab("通知", systemImage: "bell.badge") { NotificationSettingsView() }
             Tab("MCP", systemImage: "point.3.filled.connected.trianglepath.dotted") { MCPSettingsView() }
+            Tab("后台服务", systemImage: "gearshape.2") { BackgroundServicesView() }
         }
         .frame(minWidth: 560, minHeight: 440)
     }
@@ -223,9 +224,9 @@ struct MCPSettingsView: View {
 
     /// The bundled CLI once VoCat is installed; `vocat` on PATH otherwise.
     static var cliPath: String {
-        let bundled = Bundle.main.bundleURL.appending(path: "Contents/MacOS/vocat").path(percentEncoded: false)
+        let bundled = Bundle.main.bundleURL.appending(path: "Contents/Helpers/vocat").path(percentEncoded: false)
         if FileManager.default.isExecutableFile(atPath: bundled) { return bundled }
-        let installed = "/Applications/VoCat.app/Contents/MacOS/vocat"
+        let installed = "/Applications/VoCat.app/Contents/Helpers/vocat"
         if FileManager.default.isExecutableFile(atPath: installed) { return installed }
         return "vocat"
     }

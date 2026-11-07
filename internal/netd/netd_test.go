@@ -106,13 +106,13 @@ func startServer(t *testing.T, system System, uid uint32, allowed bool) string {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	server := &Server{
-		System:      system,
-		AllowedUIDs: map[uint32]bool{},
-		PeerUID:     func(*net.UnixConn) (uint32, error) { return uid, nil },
-	}
+	uids := map[uint32]bool{}
 	if allowed {
-		server.AllowedUIDs[uid] = true
+		uids[uid] = true
+	}
+	server := &Server{
+		System:    system,
+		Authorize: AllowUIDs(func(*net.UnixConn) (uint32, error) { return uid, nil }, uids),
 	}
 	done := make(chan struct{})
 	go func() {

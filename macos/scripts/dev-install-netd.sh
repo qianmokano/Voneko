@@ -21,7 +21,7 @@ here=$(cd "$(dirname "$0")/../.." && pwd)
 uid=${SUDO_UID:?run through sudo so the calling user is known}
 mkdir -p "$(dirname "$binary")"
 install -m 0755 -o root -g wheel "$built" "$binary"
-sed -e "s#__VOCAT_NETD__#$binary#" -e "s#__UID__#$uid#" "$here/macos/launchd/$label.plist" >"$plist"
+sed -e "s#__VOCAT_NETD__#$binary#" -e "s#__UID__#$uid#" "$here/macos/launchd/dev-$label.plist" >"$plist"
 chown root:wheel "$plist"
 chmod 0644 "$plist"
 launchctl bootstrap system "$plist"
