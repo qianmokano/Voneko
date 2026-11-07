@@ -10,7 +10,6 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                summaryBar
                 if let host = model.host {
                     hostSection(host)
                 } else {
@@ -26,6 +25,8 @@ struct OverviewView: View {
             .padding(20)
         }
         .navigationTitle("概览")
+        .navigationSubtitle(summary)
+        .toolbar { RefreshToolbarItem() }
         .task {
             while !Task.isCancelled {
                 await model.refreshHost()
@@ -40,19 +41,14 @@ struct OverviewView: View {
         }
     }
 
-    private var summaryBar: some View {
+    private var summary: String {
         let devices = model.devices
-        let online = devices.filter { $0.healthy }.count
+        let online = devices.filter(\.healthy).count
         let vowifi = devices.filter { $0.vowifiRuntime?.smsReady == true }.count
-        return GlassGroup(spacing: 10) {
-            HStack(spacing: 10) {
-                StatusChip(title: "设备 \(online)/\(devices.count) 在线", status: online == devices.count && !devices.isEmpty ? .good : .warning)
-                StatusChip(title: "VoWiFi \(vowifi) 已就绪", status: vowifi > 0 ? .good : .neutral)
-                if let limit = model.deviceLimit {
-                    StatusChip(title: "设备上限 \(limit)", status: .neutral, systemImage: "number")
-                }
-            }
-        }
+        var parts = [String(localized: "\(online)/\(devices.count) 台设备在线")]
+        if vowifi > 0 { parts.append(String(localized: "VoWiFi 就绪 \(vowifi)")) }
+        if let limit = model.deviceLimit { parts.append(String(localized: "上限 \(limit)")) }
+        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder
