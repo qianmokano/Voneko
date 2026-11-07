@@ -91,6 +91,7 @@ struct DeviceDetailView: View {
             Section("SIM") { sim }
             ESIMSection(device: device)
             Section("数据连接") { data }
+            DeviceToolsSection(device: device)
         }
         .formStyle(.grouped)
         .navigationTitle(device.name)

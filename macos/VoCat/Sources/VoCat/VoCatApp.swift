@@ -15,6 +15,12 @@ struct VoCatApp: App {
         }
         .defaultSize(width: 1120, height: 720)
 
+        Settings {
+            SettingsView()
+                .environment(model)
+                .task { model.start() }
+        }
+
         MenuBarExtra {
             MenuBarContent()
                 .environment(model)

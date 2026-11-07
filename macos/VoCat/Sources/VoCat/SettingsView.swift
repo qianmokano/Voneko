@@ -1,0 +1,259 @@
+import SwiftUI
+import VoCatKit
+
+/// The Settings window (⌘,) and the sidebar's Settings page show this view.
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            Tab("通用", systemImage: "gearshape") { GeneralSettingsView() }
+            Tab("短信与 VoWiFi", systemImage: "message") { MessagingSettingsView() }
+            Tab("通知", systemImage: "bell.badge") { NotificationSettingsView() }
+            Tab("MCP", systemImage: "point.3.filled.connected.trianglepath.dotted") { MCPSettingsView() }
+        }
+        .frame(minWidth: 560, minHeight: 440)
+    }
+}
+
+/// Load → edit → save state shared by the simple settings forms.
+@MainActor
+@Observable
+final class SettingsDraft<Value: Equatable & Sendable> {
+    var value: Value?
+    private(set) var saved: Value?
+    var error: String?
+    var saving = false
+    var notice: String?
+
+    var dirty: Bool { value != saved }
+
+    func load(_ fetch: () async throws -> Value) async {
+        do {
+            let fetched = try await fetch()
+            value = fetched
+            saved = fetched
+            error = nil
+        } catch is CancellationError {
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func save(_ store: (Value) async throws -> Value) async {
+        guard let value else { return }
+        saving = true
+        defer { saving = false }
+        do {
+            let stored = try await store(value)
+            self.value = stored
+            saved = stored
+            error = nil
+            notice = String(localized: "已保存")
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+struct SaveBar: View {
+    let dirty: Bool
+    let saving: Bool
+    let error: String?
+    let notice: String?
+    let save: () -> Void
+
+    var body: some View {
+        HStack {
+            if let error {
+                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).lineLimit(2)
+            } else if let notice, !dirty {
+                Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(saving ? "正在保存…" : "保存", action: save)
+                .vocatButton(prominent: true)
+                .disabled(!dirty || saving)
+                .keyboardShortcut("s")
+        }
+        .font(.callout)
+    }
+}
+
+// MARK: General
+
+struct GeneralSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var preferences = SettingsDraft<UIPreferences>()
+    @State private var logging = SettingsDraft<LoggingSettings>()
+
+    var body: some View {
+        Form {
+            Section {
+                if let binding = Binding($preferences.value) {
+                    Picker("语言", selection: binding.language) {
+                        Text("中文").tag("zh")
+                        Text("English").tag("en")
+                    }
+                }
+            } header: {
+                Text("语言")
+            } footer: {
+                Text("后台生成的通知和 Telegram 消息使用此语言。").foregroundStyle(.secondary)
+            }
+            Section {
+                SaveBar(dirty: preferences.dirty, saving: preferences.saving, error: preferences.error, notice: preferences.notice) {
+                    Task { await preferences.save { value in
+                        try await model.client.savePreferences(value)
+                        return value
+                    } }
+                }
+            }
+
+            Section {
+                if let binding = Binding($logging.value) {
+                    Picker("记录级别", selection: binding.level) {
+                        Text("调试").tag("debug")
+                        Text("信息").tag("info")
+                        Text("警告").tag("warn")
+                        Text("错误").tag("error")
+                    }
+                    Picker("保留", selection: binding.mode) {
+                        Text("不限").tag("unlimited")
+                        Text("按条数").tag("count")
+                        Text("按天数").tag("days")
+                    }
+                    if binding.wrappedValue.mode == "count" {
+                        Stepper(value: binding.count, in: 100...(binding.wrappedValue.maxLogs ?? 1_000_000), step: 1000) {
+                            LabeledContent("最多保留", value: "\(binding.wrappedValue.count) 条")
+                        }
+                    }
+                    if binding.wrappedValue.mode == "days" {
+                        Stepper(value: binding.days, in: 1...365) {
+                            LabeledContent("保留天数", value: "\(binding.wrappedValue.days) 天")
+                        }
+                    }
+                    if let stored = binding.wrappedValue.storedLogs {
+                        LabeledContent("已保存", value: "\(stored) 条")
+                    }
+                }
+                SaveBar(dirty: logging.dirty, saving: logging.saving, error: logging.error, notice: logging.notice) {
+                    Task { await logging.save { try await model.client.saveLoggingSettings($0) } }
+                }
+            } header: {
+                Text("日志")
+            }
+        }
+        .formStyle(.grouped)
+        .task {
+            await preferences.load { try await model.client.preferences() }
+            await logging.load { try await model.client.loggingSettings() }
+        }
+    }
+}
+
+// MARK: SMS & VoWiFi
+
+struct MessagingSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var sms = SettingsDraft<SMSSettings>()
+    @State private var vowifi = SettingsDraft<VoWiFiSettings>()
+
+    var body: some View {
+        Form {
+            Section {
+                if let binding = Binding($sms.value) {
+                    Toggle(isOn: binding.autoClearModemStorage) {
+                        Text("自动清理模组短信存储")
+                        Text("短信保存到 VoCat 后从 SIM/模组中删除，避免存储写满后无法收信。")
+                    }
+                }
+                SaveBar(dirty: sms.dirty, saving: sms.saving, error: sms.error, notice: sms.notice) {
+                    Task { await sms.save { try await model.client.saveSMSSettings($0) } }
+                }
+            } header: {
+                Text("短信")
+            }
+
+            Section {
+                if let binding = Binding($vowifi.value) {
+                    TextField("IMS APN", text: binding.imsApn, prompt: Text("ims"))
+                    Toggle(isOn: binding.mtuCompatibility) {
+                        Text("MTU 兼容模式")
+                        Text("隧道丢包或大包超时时开启，会降低 IMS 报文的最大长度。")
+                    }
+                }
+                SaveBar(dirty: vowifi.dirty, saving: vowifi.saving, error: vowifi.error, notice: vowifi.notice) {
+                    Task { await vowifi.save { try await model.client.saveVoWiFiSettings($0) } }
+                }
+            } header: {
+                Text("VoWiFi")
+            } footer: {
+                Text("修改后需重新连接 VoWiFi 才会生效。").foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .task {
+            await sms.load { try await model.client.smsSettings() }
+            await vowifi.load { try await model.client.vowifiSettings() }
+        }
+    }
+}
+
+// MARK: MCP
+
+struct MCPSettingsView: View {
+    var body: some View {
+        Form {
+            Section {
+                Text("VoCat 通过 MCP 向 Claude 等 AI 助手开放设备、短信和 eSIM 工具。助手经本机的 vocat 命令连接后台服务，不经过网络端口。")
+                    .foregroundStyle(.secondary)
+            }
+            Section("完整权限") {
+                CommandRow(command: "claude mcp add vocat -- \(Self.cliPath) mcp")
+            }
+            Section {
+                CommandRow(command: "claude mcp add vocat-readonly -- \(Self.cliPath) mcp --read-only")
+            } header: {
+                Text("只读")
+            } footer: {
+                Text("只读模式只提供查询类工具，不能发短信、切换 eSIM 或修改设置。").foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// The bundled CLI once VoCat is installed; `vocat` on PATH otherwise.
+    static var cliPath: String {
+        let bundled = Bundle.main.bundleURL.appending(path: "Contents/MacOS/vocat").path(percentEncoded: false)
+        if FileManager.default.isExecutableFile(atPath: bundled) { return bundled }
+        let installed = "/Applications/VoCat.app/Contents/MacOS/vocat"
+        if FileManager.default.isExecutableFile(atPath: installed) { return installed }
+        return "vocat"
+    }
+}
+
+struct CommandRow: View {
+    let command: String
+    @State private var copied = false
+
+    var body: some View {
+        HStack {
+            Text(command)
+                .font(.system(.callout, design: .monospaced))
+                .textSelection(.enabled)
+                .lineLimit(2)
+            Spacer()
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(command, forType: .string)
+                copied = true
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    copied = false
+                }
+            } label: {
+                Label(copied ? "已拷贝" : "拷贝", systemImage: copied ? "checkmark" : "doc.on.doc")
+            }
+            .vocatButton()
+        }
+    }
+}
