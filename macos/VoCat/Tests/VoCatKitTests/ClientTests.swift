@@ -189,6 +189,17 @@ struct LiveDaemonTests {
         _ = try await client.dashboardDevices()
         let devices = try await client.devices()
         #expect(!devices.devices.isEmpty)
+        let contacts = try await client.smsContacts()
+        if let contact = contacts.first { _ = try await client.smsThread(contact, limit: 5) }
+        #expect(try await !client.logHistory(lines: 20).isEmpty)
+        if let id = devices.devices.first?.id { _ = try await client.esimOverview(deviceID: id) }
+    }
+
+    @Test func logStreamConnects() async throws {
+        for try await event in VoCatClient().logStream(level: "debug") {
+            #expect(event.event == "connected")
+            break
+        }
     }
 
     @Test func overviewStreamDeliversAnEvent() async throws {
@@ -198,5 +209,73 @@ struct LiveDaemonTests {
             #expect(!event.data.isEmpty)
             break
         }
+    }
+}
+
+@Suite struct MessagingTests {
+    @Test func decodesContactsAndMessages() throws {
+        let contacts = try VoCatClient.decode([SMSContact].self, status: 200, body: Array(#"""
+        {"data":[{"device_id":"d1","device_name":"EC25","iccid":"8944","imsi":"23415","peer":"+447700900123",
+        "display_name":"","last_message":"hi","last_timestamp":"2026-11-07T13:05:27.188652+08:00","direction":"inbound",
+        "last_sms_id":7,"unread_count":2,"message_count":5}]}
+        """#.utf8))
+        let contact = try #require(contacts.first)
+        #expect(contact.title == "+447700900123")
+        #expect(contact.unreadCount == 2)
+        #expect(contact.lastDate != nil)
+
+        let messages = try VoCatClient.decode([SMSMessage].self, status: 200, body: Array(#"""
+        {"data":[{"id":7,"device_id":"d1","peer":"+447700900123","direction":"outbound","body":"ok",
+        "decode_status":"decoded","timestamp":"2026-11-07T05:05:27Z","status":"accepted_by_ims","parts_total":1}]}
+        """#.utf8))
+        #expect(messages.first?.isOutgoing == true)
+        #expect(messages.first?.date == Date(timeIntervalSince1970: 1_794_027_927))
+    }
+
+    @Test func decodesLogFieldsOfEitherShape() throws {
+        let logs = try JSONDecoder().decode([LogEntry].self, from: Data(#"""
+        [{"time":"t","level":"info","message":"a","fields":{"socket":"/x","n":3}},
+         {"time":"t","level":"warn","message":"b","fields":"k=v"},
+         {"time":"t","level":"error","message":"c"}]
+        """#.utf8))
+        #expect(logs[0].fields?.displayText == "n=3 socket=/x")
+        #expect(logs[1].fields?.displayText == "k=v")
+        #expect(logs[2].fields == nil)
+    }
+
+    @Test func decodesCamelCaseESIMOverview() throws {
+        let overview = try VoCatClient.decode(ESIMOverview.self, status: 200, body: Array(#"""
+        {"data":{"chipInfo":{"firmware":"1","eids":[{"eid":"89","freeNvramBytes":4096}]},
+        "profiles":[{"aidHex":"A0000005591010FFFFFFFF8900050500","eid":"89","profiles":[
+        {"iccid":"8944","name":"Vodafone UK eSIM","serviceProviderName":"Vodafone UK","state":1,"stateText":"已启用"}]}]}}
+        """#.utf8))
+        #expect(overview.profiles.first?.aidHex == "A0000005591010FFFFFFFF8900050500")
+        #expect(overview.profiles.first?.profiles.first?.isEnabled == true)
+        #expect(overview.chipInfo?.eids?.first?.freeNvramBytes == 4096)
+
+        let empty = try VoCatClient.decode(ESIMOverview.self, status: 200, body: Array(#"{"data":{"chipInfo":null,"profiles":[]}}"#.utf8))
+        #expect(empty.profiles.isEmpty)
+    }
+
+    @Test func parsesGoTimestamps() {
+        #expect(VoCatDate.parse("2026-11-07T05:05:27Z") == Date(timeIntervalSince1970: 1_794_027_927))
+        #expect(VoCatDate.parse("2026-11-07T13:05:27.5+08:00") == Date(timeIntervalSince1970: 1_794_027_927.5))
+        // Go marshals up to nanoseconds.
+        let nanos = VoCatDate.parse("2026-11-07T05:05:27.123456789Z")
+        #expect(nanos.map { abs($0.timeIntervalSince1970 - 1_794_027_927.123) < 0.001 } == true)
+        #expect(VoCatDate.parse("yesterday") == nil)
+    }
+
+    @Test func queryEscapesPhoneNumbers() {
+        let query = VoCatClient.query([URLQueryItem(name: "peer", value: "+44 7700&x=1")])
+        #expect(query == "?peer=%2B44%207700%26x%3D1")
+    }
+
+    @Test func smsSegments() {
+        #expect(SMSLength.segments(String(repeating: "a", count: 160)) == (1, 160, false))
+        #expect(SMSLength.segments(String(repeating: "a", count: 161)) == (2, 161, false))
+        #expect(SMSLength.segments("€") == (1, 2, false))
+        #expect(SMSLength.segments(String(repeating: "中", count: 70)) == (1, 70, true))
+        #expect(SMSLength.segments(String(repeating: "中", count: 71)) == (2, 71, true))
     }
 }

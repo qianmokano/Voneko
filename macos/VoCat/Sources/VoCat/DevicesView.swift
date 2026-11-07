@@ -89,6 +89,7 @@ struct DeviceDetailView: View {
                 Text("VoWiFi")
             }
             Section("SIM") { sim }
+            ESIMSection(device: device)
             Section("数据连接") { data }
         }
         .formStyle(.grouped)

@@ -51,7 +51,9 @@ struct RootView: View {
                 ForEach(SidebarItem.sections, id: \.1) { title, items in
                     Section(title) {
                         ForEach(items) { item in
-                            Label(item.title, systemImage: item.systemImage).tag(item)
+                            Label(item.title, systemImage: item.systemImage)
+                                .badge(item == .sms ? model.unreadSMS : 0)
+                                .tag(item)
                         }
                     }
                 }
@@ -76,6 +78,8 @@ struct RootView: View {
         switch item {
         case .overview: OverviewView()
         case .devices: DevicesView()
+        case .sms: SMSView()
+        case .logs: LogsView()
         default: ComingSoonView(item: item)
         }
     }
