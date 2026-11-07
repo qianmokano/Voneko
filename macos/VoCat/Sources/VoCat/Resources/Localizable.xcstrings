@@ -626,6 +626,26 @@
         }
       }
     },
+    "VoWiFi 开启时飞行模式保持开启。关闭 VoWiFi 后可以切换。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Airplane mode stays on while VoWiFi is on. Turn off VoWiFi to change it."
+          }
+        }
+      }
+    },
+    "VoWiFi 开启时飞行模式保持开启。请先关闭 VoWiFi。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Airplane mode stays on while VoWiFi is on. Turn off VoWiFi first."
+          }
+        }
+      }
+    },
     "VoWiFi 未启用。可在工具栏中打开。": {
       "localizations": {
         "en": {
@@ -1184,6 +1204,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Public IP"
+          }
+        }
+      }
+    },
+    "关闭": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn Off"
+          }
+        }
+      }
+    },
+    "关闭飞行模式？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off airplane mode?"
           }
         }
       }
@@ -2474,12 +2514,32 @@
         }
       }
     },
+    "打开": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn On"
+          }
+        }
+      }
+    },
     "打开 VoCat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Open VoCat"
+          }
+        }
+      }
+    },
+    "打开或关闭模组的蜂窝射频": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn the modem's cellular radio on or off"
           }
         }
       }
@@ -2500,6 +2560,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Carrier Page"
+          }
+        }
+      }
+    },
+    "打开飞行模式？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on airplane mode?"
           }
         }
       }
@@ -3402,6 +3472,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "PDP Contexts in Modem"
+          }
+        }
+      }
+    },
+    "模组会关闭蜂窝射频，蜂窝数据、通话和短信会中断。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The modem turns off its cellular radio. Cellular data, calls and SMS stop."
+          }
+        }
+      }
+    },
+    "模组会打开射频并注册蜂窝网络。漫游时可能产生费用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The modem turns on its radio and registers on the cellular network. Roaming charges may apply."
           }
         }
       }
