@@ -244,3 +244,20 @@ public extension VoCatClient {
         }.joined(separator: "&")
     }
 }
+
+extension SMSContact {
+    /// The latest message ID per conversation, to compare successive polls.
+    public static func latestIDs(_ contacts: [SMSContact]) -> [String: Int64] {
+        Dictionary(contacts.map { ($0.id, $0.lastSmsId ?? 0) }, uniquingKeysWith: max)
+    }
+
+    /// Conversations whose latest message is an unread incoming one that
+    /// wasn't there at the previous poll.
+    public static func newIncoming(_ contacts: [SMSContact], since previous: [String: Int64]) -> [SMSContact] {
+        contacts.filter { contact in
+            guard let id = contact.lastSmsId, contact.unreadCount > 0,
+                  contact.direction != "outbound", contact.direction != "sent" else { return false }
+            return id > (previous[contact.id] ?? 0)
+        }
+    }
+}

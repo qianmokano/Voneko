@@ -5,11 +5,13 @@ import SwiftUI
 struct VoCatApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
+    @State private var services = BackgroundServices()
 
     var body: some Scene {
         Window("VoCat", id: "main") {
             RootView()
                 .environment(model)
+                .environment(services)
                 .frame(minWidth: 880, minHeight: 560)
                 .task { model.start() }
         }
@@ -18,17 +20,40 @@ struct VoCatApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .environment(services)
+                .environment(services)
                 .task { model.start() }
         }
 
         MenuBarExtra {
             MenuBarContent()
                 .environment(model)
+                .environment(services)
+                .environment(services)
                 .task { model.start() }
         } label: {
-            Image(systemName: model.menuBarSymbol)
+            MenuBarLabel().environment(model)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// The menu bar icon. It lives as long as the app, so it also hands AppModel
+/// the action that reopens the main window (for notification clicks).
+private struct MenuBarLabel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Image(systemName: model.menuBarSymbol)
+            .task {
+                model.openMainWindow = { openWindow(id: "main") }
+                SMSNotifier.shared.onOpen = { [model] contact in
+                    model.openMainWindow?()
+                    model.openSMSContact = contact
+                }
+                SMSNotifier.shared.start()
+            }
     }
 }
 

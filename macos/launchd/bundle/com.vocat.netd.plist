@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  vocat-netd: the privileged network helper, run as root. The app registers
+  it with SMAppService.daemon(plistName:); it lives in
+  VoCat.app/Contents/Library/LaunchDaemons. Without -allow-uid the helper
+  serves only callers signed by its own team as com.vocat.agent.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.vocat.netd</string>
+	<key>BundleProgram</key>
+	<string>Contents/Helpers/vocat-netd</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>vocat-netd</string>
+	</array>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>com.vocat.app</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+</dict>
+</plist>

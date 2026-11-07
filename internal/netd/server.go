@@ -35,12 +35,30 @@ type System interface {
 // PeerUID returns the effective UID of the process on the other end of conn.
 type PeerUID func(*net.UnixConn) (uint32, error)
 
+// Authorizer decides whether the process on the other end of conn may use the
+// helper. It returns nil to allow it.
+type Authorizer func(*net.UnixConn) error
+
+// AllowUIDs authorizes callers whose effective UID is in uids. Development
+// installs use it; the packaged helper checks the caller's code signature.
+func AllowUIDs(peer PeerUID, uids map[uint32]bool) Authorizer {
+	return func(conn *net.UnixConn) error {
+		uid, err := peer(conn)
+		if err != nil {
+			return err
+		}
+		if !uids[uid] {
+			return fmt.Errorf("uid %d is not allowed", uid)
+		}
+		return nil
+	}
+}
+
 // Server serves helper requests.
 type Server struct {
-	System      System
-	AllowedUIDs map[uint32]bool
-	PeerUID     PeerUID
-	Logger      *slog.Logger
+	System    System
+	Authorize Authorizer
+	Logger    *slog.Logger
 }
 
 func (server *Server) logger() *slog.Logger {
@@ -86,9 +104,12 @@ type scopedRoute struct{ iface, family string }
 
 func (server *Server) handle(ctx context.Context, conn *net.UnixConn) {
 	defer conn.Close()
-	uid, err := server.PeerUID(conn)
-	if err != nil || !server.AllowedUIDs[uid] {
-		server.logger().Warn("rejected helper client", "uid", uid, "error", err)
+	if server.Authorize == nil {
+		_ = writeResponse(conn, Response{Error: "caller is not allowed"}, nil)
+		return
+	}
+	if err := server.Authorize(conn); err != nil {
+		server.logger().Warn("rejected helper client", "error", err)
 		_ = writeResponse(conn, Response{Error: "caller is not allowed"}, nil)
 		return
 	}

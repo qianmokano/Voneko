@@ -1,39 +1,116 @@
 #!/bin/sh
-# Wraps the SwiftPM build of the VoCat app in a VoCat.app bundle, so the system
-# finds its localizations (SwiftUI reads strings from the main bundle).
+# Builds VoCat.app: the SwiftUI app, the Go daemon (vocat) and privileged
+# helper (vocat-netd), libusb, the launchd plists SMAppService registers, and
+# the licence files. Everything is signed inside out.
 #
-#   macos/scripts/build-app.sh [debug|release]   → macos/VoCat/.build/VoCat.app
+#   macos/scripts/build-app.sh [debug|release]      → macos/VoCat/.build/VoCat.app
 #
-# Development builds only: ad-hoc signed and without the daemon binaries.
-# Signed, notarized packaging is milestone M5.
+# Environment:
+#   VOCAT_SIGN_IDENTITY  codesign identity. Default: the first "Developer ID
+#                        Application" identity, else "Apple Development", else
+#                        ad-hoc ("-"). An ad-hoc helper refuses to start without
+#                        -allow-uid, so background services need a real identity.
+#   VOCAT_VERSION        version string (default 0.1.0-dev)
+#
+# Builds for this Mac's architecture only: Homebrew's libusb is single-arch.
 set -eu
 config=${1:-debug}
-cd "$(dirname "$0")/../VoCat"
-swift build -c "$config" --product VoCat
-bin=$(swift build -c "$config" --show-bin-path)
-products=$(dirname "$(find .build -path "*/$( [ "$config" = release ] && echo Release || echo Debug )/VoCat_VoCat.bundle" -maxdepth 4 | head -1)")
-app=.build/VoCat.app
+case $config in debug | release) ;; *) echo "usage: $0 [debug|release]" >&2; exit 2 ;; esac
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+package=$repo/macos/VoCat
+version=${VOCAT_VERSION:-0.1.0-dev}
+build_number=$(git -C "$repo" rev-list --count HEAD 2>/dev/null || echo 1)
+
+identity=${VOCAT_SIGN_IDENTITY:-}
+if [ -z "$identity" ]; then
+	identities=$(security find-identity -v -p codesigning 2>/dev/null || true)
+	if echo "$identities" | grep -q '"Developer ID Application'; then
+		identity="Developer ID Application"
+	elif echo "$identities" | grep -q '"Apple Development'; then
+		identity="Apple Development"
+	else
+		identity=-
+	fi
+fi
+
+# SwiftUI app.
+(cd "$package" && swift build -c "$config" --product VoCat)
+bin=$(cd "$package" && swift build -c "$config" --show-bin-path)
+products=$(find "$package/.build" -maxdepth 4 -type d -name VoCat_VoCat.bundle -path "*$( [ "$config" = release ] && echo Release || echo Debug )*" | head -1)
+[ -n "$products" ] || products=$bin/VoCat_VoCat.bundle
+
+# Go binaries.
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+ldflags="-X vocat/internal/buildinfo.Version=$version -X vocat/internal/buildinfo.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+(cd "$repo" && CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$stage/vocat" ./cmd/vocat)
+(cd "$repo" && CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$stage/vocat-netd" ./cmd/vocat-netd)
+
+app=$package/.build/VoCat.app
+contents=$app/Contents
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$bin/VoCat" "$app/Contents/MacOS/VoCat"
-cp -R "$products/VoCat_VoCat.bundle/Contents/Resources/"*.lproj "$app/Contents/Resources/"
-cat > "$app/Contents/Info.plist" <<PLIST
+mkdir -p "$contents/MacOS" "$contents/Helpers" "$contents/Frameworks" "$contents/Resources" \
+	"$contents/Library/LaunchAgents" "$contents/Library/LaunchDaemons"
+cp "$bin/VoCat" "$contents/MacOS/VoCat"
+cp "$stage/vocat" "$contents/Helpers/vocat"
+cp "$stage/vocat-netd" "$contents/Helpers/vocat-netd"
+cp -R "$products/Contents/Resources/"*.lproj "$contents/Resources/"
+cp "$repo/macos/launchd/bundle/com.vocat.agent.plist" "$contents/Library/LaunchAgents/"
+cp "$repo/macos/launchd/bundle/com.vocat.netd.plist" "$contents/Library/LaunchDaemons/"
+mkdir -p "$contents/Resources/Licenses"
+cp "$repo/LICENSE" "$repo/NOTICE" "$contents/Resources/Licenses/"
+cp "$repo/LICENSES/"* "$contents/Resources/Licenses/"
+
+# libusb is LGPL-2.1: ship it as a separate dylib that vocat loads from the
+# bundle, so it can be replaced.
+libusb=$(otool -L "$contents/Helpers/vocat" | awk '/libusb/ {print $1}')
+if [ -n "$libusb" ]; then
+	name=$(basename "$libusb")
+	cp "$libusb" "$contents/Frameworks/$name"
+	chmod u+w "$contents/Frameworks/$name"
+	install_name_tool -id "@rpath/$name" "$contents/Frameworks/$name"
+	install_name_tool -change "$libusb" "@executable_path/../Frameworks/$name" "$contents/Helpers/vocat"
+fi
+
+cat >"$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key><string>com.vocat.app</string>
 	<key>CFBundleName</key><string>VoCat</string>
+	<key>CFBundleDisplayName</key><string>VoCat</string>
 	<key>CFBundleExecutable</key><string>VoCat</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>0.0.0-dev</string>
-	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleShortVersionString</key><string>$version</string>
+	<key>CFBundleVersion</key><string>$build_number</string>
 	<key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
 	<key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
 	<key>LSMinimumSystemVersion</key><string>15.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>NSHumanReadableCopyright</key><string>Licensed under the terms in Contents/Resources/Licenses.</string>
 </dict>
 </plist>
 PLIST
-codesign --force --sign - "$app" >/dev/null
-echo "$app"
+
+# Sign inside out. The hardened runtime's library validation needs a team
+# signature, so ad-hoc builds go without it.
+if [ "$identity" = - ]; then
+	options=""
+	timestamp=--timestamp=none
+else
+	options="--options runtime"
+	case $identity in "Developer ID"*) timestamp=--timestamp ;; *) timestamp=--timestamp=none ;; esac
+fi
+sign() { codesign --force --sign "$identity" $options $timestamp "$@"; }
+for dylib in "$contents/Frameworks/"*.dylib; do
+	[ -e "$dylib" ] && sign "$dylib"
+done
+sign --identifier com.vocat.agent "$contents/Helpers/vocat"
+sign --identifier com.vocat.netd "$contents/Helpers/vocat-netd"
+sign --identifier com.vocat.app "$app"
+codesign --verify --strict --deep "$app"
+
+team=$(codesign -dv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+echo "$app (signed by: $identity${team:+, team $team})"
