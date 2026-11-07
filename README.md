@@ -110,6 +110,9 @@ material modifications to the Software:
 - Added libusb-based modem access for macOS (`internal/usbdev`): AT over bulk
   endpoints, QMI over CDC encapsulated commands, and USB-layout discovery.
 - Vendored quectel-qmi-go with a transport registration hook.
+- macOS platform layer: host statistics via Mach/sysctl (`internal/hoststat`),
+  export-proxy interface binding via `IP_BOUND_IF`, QMI NAS registration
+  instead of `qmicli`, and a PCSC.framework smart-card backend.
 
 Not modified: the license's anti-abuse controls, including the blocked MCC list
 (`internal/device/region.go`), the device-count limit and the SMS rate limit.
