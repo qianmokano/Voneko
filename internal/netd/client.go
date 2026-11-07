@@ -61,9 +61,36 @@ func (client *Client) ConfigureIPv4(ctx context.Context, iface, address, peer st
 	return err
 }
 
-// AddScopedDefault installs a default route scoped to iface.
+// ConfigureIPv6 assigns an IPv6 address and prefix length to a utun.
+func (client *Client) ConfigureIPv6(ctx context.Context, iface, address string, prefix int) error {
+	_, _, err := client.call(ctx, Request{Op: OpConfigureIPv6, Interface: iface, Address: address, Prefix: prefix})
+	return err
+}
+
+// AddScopedDefault installs an IPv4 default route scoped to iface.
 func (client *Client) AddScopedDefault(ctx context.Context, iface string) error {
-	_, _, err := client.call(ctx, Request{Op: OpAddScopedDefault, Interface: iface})
+	return client.AddScopedDefaultFamily(ctx, iface, FamilyInet)
+}
+
+// AddScopedDefaultFamily installs a default route for family scoped to iface.
+func (client *Client) AddScopedDefaultFamily(ctx context.Context, iface, family string) error {
+	_, _, err := client.call(ctx, Request{Op: OpAddScopedDefault, Interface: iface, Family: family})
+	return err
+}
+
+// InstallIPsec installs a transport-mode ESP plan and returns its id. The
+// plan is removed when this connection closes.
+func (client *Client) InstallIPsec(ctx context.Context, plan IPsecPlan) (string, error) {
+	response, _, err := client.call(ctx, Request{Op: OpInstallIPsec, IPsec: &plan})
+	if err != nil {
+		return "", err
+	}
+	return response.ID, nil
+}
+
+// RemoveIPsec removes a plan installed on this connection.
+func (client *Client) RemoveIPsec(ctx context.Context, id string) error {
+	_, _, err := client.call(ctx, Request{Op: OpRemoveIPsec, ID: id})
 	return err
 }
 
