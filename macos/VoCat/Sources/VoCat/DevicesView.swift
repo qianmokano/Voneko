@@ -74,6 +74,8 @@ struct DeviceRow: View {
 struct DeviceDetailView: View {
     @Environment(AppModel.self) private var model
     let device: Device
+    @State private var pendingFlightMode: Bool?
+    @State private var changingFlightMode = false
 
     var body: some View {
         Form {
@@ -99,6 +101,18 @@ struct DeviceDetailView: View {
         .toolbar {
             ToolbarItem {
                 Toggle(isOn: Binding(
+                    get: { device.flightMode ?? false },
+                    set: { enabled in pendingFlightMode = enabled }
+                )) {
+                    Label("飞行模式", systemImage: "airplane")
+                }
+                .disabled(device.vowifiEnabled == true || changingFlightMode)
+                .help(device.vowifiEnabled == true
+                    ? String(localized: "VoWiFi 开启时飞行模式保持开启。关闭 VoWiFi 后可以切换。")
+                    : String(localized: "打开或关闭模组的蜂窝射频"))
+            }
+            ToolbarItem {
+                Toggle(isOn: Binding(
                     get: { device.vowifiEnabled ?? false },
                     set: { enabled in Task { await model.setVoWiFi(device, enabled: enabled) } }
                 )) {
@@ -107,6 +121,23 @@ struct DeviceDetailView: View {
                 .help("启用或关闭此设备的 VoWiFi")
             }
             RefreshToolbarItem()
+        }
+        .confirmationDialog(
+            pendingFlightMode == true ? "打开飞行模式？" : "关闭飞行模式？",
+            isPresented: Binding(get: { pendingFlightMode != nil }, set: { if !$0 { pendingFlightMode = nil } }),
+            presenting: pendingFlightMode
+        ) { enabled in
+            Button(enabled ? "打开" : "关闭") {
+                Task {
+                    changingFlightMode = true
+                    await model.setFlightMode(device, enabled: enabled)
+                    changingFlightMode = false
+                }
+            }
+        } message: { enabled in
+            Text(enabled
+                ? "模组会关闭蜂窝射频，蜂窝数据、通话和短信会中断。"
+                : "模组会打开射频并注册蜂窝网络。漫游时可能产生费用。")
         }
     }
 

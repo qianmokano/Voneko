@@ -196,6 +196,17 @@ public extension VoCatClient {
         )
     }
 
+    /// Turns the modem's airplane mode (radio off) on or off. The daemon
+    /// refuses while VoWiFi is enabled (`vowifi_owns_airplane_mode`), since
+    /// VoWiFi keeps the radio off itself.
+    func setFlightMode(deviceID: String, enabled: Bool) async throws {
+        let _: EmptyResponse = try await send(
+            "PATCH",
+            "/devices/\(Self.escape(deviceID))/flight-mode",
+            body: EnabledRequest(enabled: enabled)
+        )
+    }
+
     static func escape(_ component: String) -> String {
         component.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) ?? component
     }
