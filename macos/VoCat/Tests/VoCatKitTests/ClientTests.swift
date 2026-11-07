@@ -213,6 +213,52 @@ struct LiveDaemonTests {
         #expect(try await client.notificationSettings() == before)
     }
 
+    @Test func readsAutomationAndProxyEndpoints() async throws {
+        let client = VoCatClient()
+        _ = try await client.automaticTasks()
+        _ = try await client.automaticTaskRuns(limit: 5)
+        let proxies = try await client.upstreamProxies()
+        _ = try await client.profileProxyBindings()
+        _ = try await client.countryRules()
+        #expect(try await !client.proxyCountries().isEmpty)
+        if let proxy = proxies.first {
+            #expect(try await client.probeUpstreamProxy(id: proxy.id).status == "probed")
+        }
+        let developer = try await client.systemInfo().developer == true
+        do {
+            _ = try await client.exportProxies()
+            _ = try await client.exportProxyStatus()
+            #expect(developer)
+        } catch VoCatError.api(_, let code, _) {
+            #expect(!developer && code == "developer_mode_required")
+        }
+    }
+
+    /// A disabled task never runs, so creating one sends nothing.
+    @Test func disabledTaskRoundTrips() async throws {
+        let client = VoCatClient()
+        let device = try #require(try await client.devices().devices.first)
+        let iccid = try #require(device.modem?.iccid)
+        var task = AutomaticTask(taskType: "cellular_attach", environment: "cellular", startDate: "2030-01-01")
+        task.name = "VoCatKit live test"
+        task.enabled = false
+        task.deviceId = device.id
+        task.profileIccid = iccid
+        let created = try await client.saveAutomaticTask(task)
+        #expect(created.id > 0)
+        #expect(created.enabled == false)
+        do {
+            var edited = created
+            edited.intervalDays = 7
+            #expect(try await client.saveAutomaticTask(edited).intervalDays == 7)
+        } catch {
+            try await client.deleteAutomaticTask(id: created.id)
+            throw error
+        }
+        try await client.deleteAutomaticTask(id: created.id)
+        #expect(try await !client.automaticTasks().contains { $0.id == created.id })
+    }
+
     /// `AT+CSQ` only reads signal quality.
     @Test func runsHarmlessATCommand() async throws {
         let client = VoCatClient()
@@ -343,5 +389,49 @@ struct LiveDaemonTests {
         let documents = try VoCatClient.decode([String: NotificationDocument].self, status: 200, body: body, decoder: JSONDecoder())
         #expect(documents["telegram"]?["bot_token"] == .string("********"))
         #expect(documents["telegram"]?["device_ids"] == .null)
+    }
+}
+
+@Suite struct AutomationTests {
+    @Test func decodesTasksWithGoZeroTimes() throws {
+        let body = #"{"data":{"tasks":[{"id":3,"name":"Keep alive","enabled":true,"device_id":"usb-1","profile_iccid":"8900000000000000001","profile_aid":"A000","task_type":"sms","environment":"vowifi","interval_days":30,"start_date":"2026-11-01","run_time":"10:00","timezone":"Europe/London","payload":{"phone":"+447700900000","message":"hi"},"retry_count":2,"notify":true,"revert_profile":true,"next_run_at":"2026-12-01T10:00:00Z","last_run_at":"0001-01-01T00:00:00Z","last_status":"","last_error":"","created_at":"2026-11-01T00:00:00Z","updated_at":"2026-11-01T00:00:00Z"}]}}"#
+        struct Envelope: Decodable { var tasks: [AutomaticTask] }
+        let task = try #require(try VoCatClient.decode(Envelope.self, status: 200, body: Array(body.utf8)).tasks.first)
+        #expect(task.profileIccid == "8900000000000000001")
+        #expect(task.payload.phone == "+447700900000")
+        #expect(task.nextRun != nil)
+        #expect(task.lastRun == nil)
+    }
+
+    @Test func encodesTaskWithDaemonKeys() throws {
+        var task = AutomaticTask(taskType: "call", startDate: "2026-11-07")
+        task.profileIccid = "8900000000000000001"
+        task.payload = AutomaticTaskPayload(phone: "+1", durationSeconds: 15)
+        let object = try #require(JSONSerialization.jsonObject(with: VoCatJSON.encoder.encode(task)) as? [String: Any])
+        #expect(object["profile_iccid"] as? String == "8900000000000000001")
+        #expect(object["task_type"] as? String == "call")
+        #expect(object["revert_profile"] as? Bool == true)
+        #expect((object["payload"] as? [String: Any])?["duration_seconds"] as? Int == 15)
+        // The daemon's decoder disallows unknown fields.
+        #expect(object["id"] == nil)
+        #expect(object["next_run_at"] == nil)
+        #expect(object["last_status"] == nil)
+    }
+
+    @Test func decodesEmptyRunPage() throws {
+        let page = try VoCatClient.decode(AutomaticTaskRunPage.self, status: 200, body: Array(#"{"data":{"runs":null,"total":0}}"#.utf8))
+        #expect(page.runs == nil)
+    }
+
+    @Test func decodesProxyShapes() throws {
+        let probe = try VoCatClient.decode(ProxyProbeResult.self, status: 200, body: Array(#"{"data":{"status":"probed","message":"ok","probe":{"reachable":true,"handshake_ok":true,"udp_associate_ok":true,"udp_exchange_ok":true,"round_trip_ms":730,"diagnosis":"ready"}}}"#.utf8))
+        #expect(probe.probe.readyForVoWiFi)
+        #expect(probe.probe.roundTripMs == 730)
+        let noUDP = try VoCatClient.decode(ProxyProbe.self, status: 200, body: Array(#"{"reachable":true,"handshake_ok":true,"udp_associate_ok":false,"udp_exchange_ok":false,"error":"udp associate refused"}"#.utf8))
+        #expect(!noUDP.readyForVoWiFi)
+        let bindings = try VoCatClient.decode([ProfileProxyBinding].self, status: 200, body: Array(#"{"data":[{"device_id":"usb-1","iccid":"8900000000000000001","profile_name":"8900000000000000001","upstream_proxy_id":"p"}]}"#.utf8))
+        #expect(bindings.first?.upstreamProxyId == "p")
+        let countries = try VoCatClient.decode([ProxyCountry].self, status: 200, body: Array(#"{"data":[{"country_code":"AE","country_name":"United Arab Emirates","mccs":["424","430"]}]}"#.utf8))
+        #expect(countries.first?.mccs == ["424", "430"])
     }
 }

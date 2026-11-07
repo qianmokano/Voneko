@@ -160,5 +160,5 @@ public extension VoCatClient {
     }
 
     /// USSD round trips can exceed the default 30 s request timeout.
-    private var slowClient: VoCatClient { VoCatClient(socketPath: socketPath, timeout: 90) }
+    internal var slowClient: VoCatClient { VoCatClient(socketPath: socketPath, timeout: 90) }
 }
