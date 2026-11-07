@@ -333,6 +333,8 @@ func TestManagerReEnablesWhenSwitchChangesDuringDisable(t *testing.T) {
 	if _, err := manager.RequestEnabled("ec20", true); err != nil {
 		t.Fatal(err)
 	}
+	// The orchestrator reaches a phase before the lifecycle worker finishes
+	// the operation, so also wait for the worker to go idle.
 	waitForPhase := func(want vowifi.Phase) {
 		t.Helper()
 		deadline := time.Now().Add(time.Second)
@@ -341,7 +343,10 @@ func TestManagerReEnablesWhenSwitchChangesDuringDisable(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if state.Phase == want {
+			manager.mu.Lock()
+			busy := manager.entries["ec20"].busy
+			manager.mu.Unlock()
+			if state.Phase == want && !busy {
 				return
 			}
 			time.Sleep(time.Millisecond)

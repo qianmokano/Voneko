@@ -297,7 +297,7 @@ func (manager *Manager) SetFlight(
 		manager.setResult(id, state, nil, err)
 		return FlightResult{}, err
 	}
-	previous, err := manager.readOperatingMode(ctx, client)
+	previous, client, err := manager.readOperatingModeReopening(ctx, state, client)
 	if err != nil {
 		manager.setResult(id, state, nil, err)
 		return FlightResult{}, err
@@ -384,6 +384,35 @@ func (manager *Manager) SetFlight(
 		FlightMode:   isRadioOffMode(current),
 		RadioOff:     isRadioOffMode(current),
 	}, nil
+}
+
+// readOperatingModeReopening reads CFUN once more on a fresh session when the
+// cached one turns out to be poisoned. A SIM refresh or profile switch can leave
+// a stale response behind; the session only notices while serving the next
+// command and closes itself, so without this the first read after recovery
+// fails even though the modem is healthy. CFUN? is a read, so retrying is safe.
+func (manager *Manager) readOperatingModeReopening(
+	ctx context.Context,
+	state *managedDevice,
+	client modem.Client,
+) (int, modem.Client, error) {
+	mode, err := manager.readOperatingMode(ctx, client)
+	if err == nil {
+		return mode, client, nil
+	}
+	poisoned, ok := client.(modem.PoisonedClient)
+	if !ok || !poisoned.Poisoned() {
+		return 0, client, err
+	}
+	reopened, reopenErr := manager.clientLocked(ctx, state, manager.candidateFor(state))
+	if reopenErr != nil {
+		return 0, client, errors.Join(err, reopenErr)
+	}
+	mode, retryErr := manager.readOperatingMode(ctx, reopened)
+	if retryErr != nil {
+		return 0, reopened, retryErr
+	}
+	return mode, reopened, nil
 }
 
 // recoverOperatingModeAfterTransportLoss handles modems that commit CFUN and
