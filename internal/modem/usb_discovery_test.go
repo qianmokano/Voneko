@@ -2,6 +2,7 @@ package modem
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"vocat/internal/usbdev"
@@ -51,6 +52,9 @@ func TestUSBDiscovererMapsEC25Composition(t *testing.T) {
 	}
 	if candidate.QMIControl != "usb:1-1:if4" {
 		t.Fatalf("QMI control = %q", candidate.QMIControl)
+	}
+	if candidate.NetworkInterface != usbDataInterfaceName("1-1") || !strings.HasPrefix(candidate.NetworkInterface, "utun") {
+		t.Fatalf("network interface = %q", candidate.NetworkInterface)
 	}
 	if len(candidate.Ports) != 4 {
 		t.Fatalf("ports = %+v, want if0-if3 without the QMI interface", candidate.Ports)

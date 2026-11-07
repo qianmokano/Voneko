@@ -51,3 +51,44 @@ func TestHardwareQMIClientOverUSB(t *testing.T) {
 		t.Logf("UIM card status %v", status)
 	}
 }
+
+// Two clients at once: the long-lived one keeps its DMS client while the other
+// opens (with its own SYNC), queries and closes.
+func TestHardwareConcurrentQMIClients(t *testing.T) {
+	devices, err := usbdev.Enumerate(func(info usbdev.DeviceInfo) bool { return info.VendorID == 0x2c7c })
+	if err != nil || len(devices) == 0 {
+		t.Skip("no Quectel modem attached")
+	}
+	path := usbdev.Path(devices[0].Location, 4)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	opts := qmi.DefaultClientOptions()
+	opts.Logf = func(qmi.ClientLogLevel, string, ...any) {}
+	longLived, err := OpenClient(ctx, path, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer longLived.Close()
+	dms, err := qmi.NewDMSServiceWithContext(ctx, longLived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for round := range 3 {
+		other, err := OpenClient(ctx, path, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		uim, err := qmi.NewUIMServiceWithContext(ctx, other)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := uim.GetCardStatusDetails(ctx); err != nil {
+			t.Fatalf("round %d UIM: %v", round, err)
+		}
+		_ = uim.Close()
+		_ = other.Close()
+		if _, err := dms.GetOperatingMode(ctx); err != nil {
+			t.Fatalf("round %d: long-lived DMS client broke: %v", round, err)
+		}
+	}
+}
