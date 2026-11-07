@@ -36,5 +36,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build
         run: swift build
+      - name: Check string catalog
+        # Every user-facing string needs English, and the committed catalog
+        # must match the sources (run macos/scripts/sync-strings.py locally).
+        run: |
+          ../scripts/sync-strings.py --check
+          git diff --exit-code Sources/VoCat/Resources/Localizable.xcstrings
       - name: Test
         run: swift test

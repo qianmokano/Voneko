@@ -123,16 +123,16 @@ struct GeneralSettingsView: View {
                     }
                     if binding.wrappedValue.mode == "count" {
                         Stepper(value: binding.count, in: 100...(binding.wrappedValue.maxLogs ?? 1_000_000), step: 1000) {
-                            LabeledContent("最多保留", value: "\(binding.wrappedValue.count) 条")
+                            LabeledContent("最多保留", value: String(localized: "\(binding.wrappedValue.count) 条"))
                         }
                     }
                     if binding.wrappedValue.mode == "days" {
                         Stepper(value: binding.days, in: 1...365) {
-                            LabeledContent("保留天数", value: "\(binding.wrappedValue.days) 天")
+                            LabeledContent("保留天数", value: String(localized: "\(binding.wrappedValue.days) 天"))
                         }
                     }
                     if let stored = binding.wrappedValue.storedLogs {
-                        LabeledContent("已保存", value: "\(stored) 条")
+                        LabeledContent("已保存", value: String(localized: "\(stored) 条"))
                     }
                 }
                 SaveBar(dirty: logging.dirty, saving: logging.saving, error: logging.error, notice: logging.notice) {
