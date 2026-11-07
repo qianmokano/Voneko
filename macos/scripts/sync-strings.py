@@ -2,9 +2,9 @@
 """Keep macos/VoCat/Sources/VoCat/Resources/Localizable.xcstrings in step with
 the Swift sources.
 
-Run `swift build` in macos/VoCat first: the compiler writes the localizable
-strings of each file to .stringsdata files, which this script merges into the
-catalog with xcstringstool (new keys are added, removed ones marked stale).
+The script builds the package with the compiler's string extraction turned on
+(.stringsdata files, one per source file) and merges the result into the
+catalog with xcstringstool: new keys are added, removed ones marked stale.
 
   sync-strings.py            sync, then list strings with no English yet
   sync-strings.py --check    same, but exit 1 if any are missing (CI)
@@ -16,20 +16,31 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "VoCat"
 CATALOG = ROOT / "Sources/VoCat/Resources/Localizable.xcstrings"
 CJK = re.compile(r"[一-鿿]")
 
 
-def stringsdata():
-    files = [
-        p for p in (ROOT / ".build").rglob("*.stringsdata")
-        if "Tests" not in str(p) and re.search(r"/VoCat(Kit)?-[a-z]\.build/", str(p))
-    ]
+def stringsdata(out):
+    """Build with extraction on. The native build system writes to `out`;
+    Swift Build ignores the path and keeps them in its intermediates."""
+    subprocess.run(
+        ["swift", "build", "--product", "VoCat",
+         "-Xswiftc", "-emit-localized-strings", "-Xswiftc", "-emit-localized-strings-path", "-Xswiftc", out],
+        cwd=ROOT, check=True,
+    )
+    files = {}
+    for p in [*pathlib.Path(out).glob("*.stringsdata"), *(ROOT / ".build").rglob("*.stringsdata")]:
+        source = json.loads(p.read_text()).get("source", "")
+        if f"{ROOT}/Sources/" in source:
+            # Newest copy per source file wins.
+            if source not in files or p.stat().st_mtime > files[source].stat().st_mtime:
+                files[source] = p
     if not files:
-        sys.exit("no .stringsdata found; run `swift build` in macos/VoCat first")
-    return files
+        sys.exit("the build produced no .stringsdata")
+    return list(files.values())
 
 
 def unit(value):
@@ -51,10 +62,11 @@ def apply(catalog, translations):
 def main(argv):
     if not CATALOG.exists():
         CATALOG.write_text(json.dumps({"sourceLanguage": "zh-Hans", "strings": {}, "version": "1.0"}))
-    subprocess.run(
-        ["xcrun", "xcstringstool", "sync", str(CATALOG), "--stringsdata", *map(str, stringsdata())],
-        check=True,
-    )
+    with tempfile.TemporaryDirectory() as out:
+        subprocess.run(
+            ["xcrun", "xcstringstool", "sync", str(CATALOG), "--stringsdata", *map(str, stringsdata(out))],
+            check=True,
+        )
     catalog = json.loads(CATALOG.read_text())
     if "--apply" in argv:
         apply(catalog, json.loads(pathlib.Path(argv[argv.index("--apply") + 1]).read_text()))
