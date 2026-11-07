@@ -76,21 +76,29 @@ struct RootView: View {
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } detail: {
-            switch model.connection {
-            case .daemonStopped:
-                DaemonUnavailableView(socketPath: model.client.socketPath)
-            case .failed(let message) where model.devices.isEmpty:
-                DaemonUnavailableView(socketPath: model.client.socketPath, detail: message)
-            case .connecting where model.devices.isEmpty:
-                ProgressView("正在连接 VoCat 服务…")
-            default:
-                switch selection ?? .item(.overview) {
-                case .item(let item):
-                    detail(for: item)
-                case .plugin(let pluginID, let contributionID):
-                    PluginPageView(pluginID: pluginID, contributionID: contributionID)
-                        .id("\(pluginID)/\(contributionID)")
-                }
+            detailContent
+        }
+        .onChange(of: model.openSMSContact, initial: true) {
+            if model.openSMSContact != nil { selection = .item(.sms) }
+        }
+    }
+
+    @ViewBuilder
+    private var detailContent: some View {
+        switch model.connection {
+        case .daemonStopped:
+            DaemonUnavailableView(socketPath: model.client.socketPath)
+        case .failed(let message) where model.devices.isEmpty:
+            DaemonUnavailableView(socketPath: model.client.socketPath, detail: message)
+        case .connecting where model.devices.isEmpty:
+            ProgressView("正在连接 VoCat 服务…")
+        default:
+            switch selection ?? .item(.overview) {
+            case .item(let item):
+                detail(for: item)
+            case .plugin(let pluginID, let contributionID):
+                PluginPageView(pluginID: pluginID, contributionID: contributionID)
+                    .id("\(pluginID)/\(contributionID)")
             }
         }
     }
@@ -115,6 +123,7 @@ struct RootView: View {
 
 struct DaemonUnavailableView: View {
     @Environment(AppModel.self) private var model
+    @Environment(BackgroundServices.self) private var services
     let socketPath: String
     var detail: String?
 
@@ -123,13 +132,40 @@ struct DaemonUnavailableView: View {
             Label("VoCat 服务未运行", systemImage: "bolt.horizontal.circle")
         } description: {
             VStack(spacing: 6) {
-                Text("无法连接后台服务。请确认 vocatd 已启动。")
+                if services.inAppBundle && services.status(.agent) != .enabled {
+                    Text("VoCat 服务还没有启用。启用后它会在登录时自动运行，关闭窗口后继续收发短信。")
+                } else if services.needsApproval {
+                    Text("网络助手正在等待你在系统设置中批准。")
+                } else {
+                    Text("无法连接后台服务。请确认 vocatd 已启动。")
+                }
                 Text(socketPath).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                 if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
+            if let error = services.error {
+                Text(error).font(.caption).foregroundStyle(.red)
+            }
         } actions: {
-            Button("重试") { Task { await model.refreshDevices() } }
-                .vocatButton(prominent: true)
+            HStack {
+                if services.inAppBundle && !services.allEnabled {
+                    Button("启用后台服务") {
+                        services.enableAll()
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            await model.refreshDevices()
+                        }
+                    }
+                    .vocatButton(prominent: true)
+                    if services.needsApproval {
+                        Button("打开系统设置") { services.openLoginItems() }
+                    }
+                }
+                Button("重试") {
+                    services.refresh()
+                    Task { await model.refreshDevices() }
+                }
+                .vocatButton(prominent: !services.inAppBundle || services.allEnabled)
+            }
         }
     }
 }

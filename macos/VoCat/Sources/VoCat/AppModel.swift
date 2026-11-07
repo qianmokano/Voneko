@@ -38,6 +38,10 @@ final class AppModel {
     private(set) var plugins: [InstalledPlugin] = []
     private(set) var pluginsAvailable = false
     var lastActionError: String?
+    /// A conversation to show, set when the user clicks an SMS notification.
+    var openSMSContact: String?
+    /// Opens the main window; set by a view that has openWindow.
+    var openMainWindow: (() -> Void)?
 
     private var sampleCounter = 0
     private var pollTask: Task<Void, Never>?
@@ -117,6 +121,7 @@ final class AppModel {
         guard connection == .online else { return }
         do {
             smsContacts = try await client.smsContacts()
+            SMSNotifier.shared.update(smsContacts)
         } catch {
             record(error)
         }

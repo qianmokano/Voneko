@@ -564,12 +564,32 @@
         }
       }
     },
+    "VoCat 服务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VoCat Service"
+          }
+        }
+      }
+    },
     "VoCat 服务未运行": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "VoCat service isn't running"
+          }
+        }
+      }
+    },
+    "VoCat 服务还没有启用。启用后它会在登录时自动运行，关闭窗口后继续收发短信。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VoCat service isn't enabled yet. Once enabled, it starts when you log in and keeps handling SMS after you close the window."
           }
         }
       }
@@ -586,6 +606,16 @@
     },
     "VoWiFi": {},
     "VoWiFi · %@": {},
+    "VoWiFi 和蜂窝数据连接会断开。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VoWiFi and cellular data connections will drop."
+          }
+        }
+      }
+    },
     "VoWiFi 就绪 %lld": {
       "localizations": {
         "en": {
@@ -898,6 +928,16 @@
         }
       }
     },
+    "以管理员权限创建隧道网卡和路由，VoWiFi 和蜂窝数据需要它。只接受 VoCat 服务的调用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creates tunnel interfaces and routes with administrator privileges, which VoWiFi and cellular data need. It accepts calls only from the VoCat service."
+          }
+        }
+      }
+    },
     "任务": {
       "localizations": {
         "en": {
@@ -1114,6 +1154,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disable"
+          }
+        }
+      }
+    },
+    "停用%@？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable %@?"
           }
         }
       }
@@ -1548,6 +1598,26 @@
         }
       }
     },
+    "后台服务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background Services"
+          }
+        }
+      }
+    },
+    "后台服务只能在 VoCat.app 中注册。当前是开发版本，请手动运行 vocat serve。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background services can be registered only from VoCat.app. This is a development build, so run vocat serve yourself."
+          }
+        }
+      }
+    },
     "后台未运行": {
       "localizations": {
         "en": {
@@ -1604,6 +1674,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enable %@"
+          }
+        }
+      }
+    },
+    "启用后台服务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Background Services"
           }
         }
       }
@@ -2404,6 +2484,16 @@
         }
       }
     },
+    "打开系统设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings"
+          }
+        }
+      }
+    },
     "打开运营商页面": {
       "localizations": {
         "en": {
@@ -2844,6 +2934,38 @@
         }
       }
     },
+    "无法停用%@：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't disable %1$@: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "无法停用%1$@：%2$@"
+          }
+        }
+      }
+    },
+    "无法启用%@：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't enable %1$@: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "无法启用%1$@：%2$@"
+          }
+        }
+      }
+    },
     "无法解码此短信": {
       "localizations": {
         "en": {
@@ -3054,6 +3176,26 @@
         }
       }
     },
+    "未启用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enabled"
+          }
+        }
+      }
+    },
+    "未找到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not found"
+          }
+        }
+      }
+    },
     "未插入": {
       "localizations": {
         "en": {
@@ -3090,6 +3232,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not registered"
+          }
+        }
+      }
+    },
+    "未知": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown"
           }
         }
       }
@@ -3896,6 +4048,16 @@
         }
       }
     },
+    "短信转发、Telegram 和自动任务会停止，直到再次启用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS forwarding, Telegram and automatic tasks stop until you enable it again."
+          }
+        }
+      }
+    },
     "磁盘": {
       "localizations": {
         "en": {
@@ -3966,6 +4128,16 @@
         }
       }
     },
+    "等待批准": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awaiting approval"
+          }
+        }
+      }
+    },
     "签名密钥": {
       "localizations": {
         "en": {
@@ -3992,6 +4164,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Admin ID"
+          }
+        }
+      }
+    },
+    "管理模组、收发短信、运行 VoWiFi。登录后自动启动，关闭窗口后继续运行。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manages modems, sends and receives SMS, and runs VoWiFi. Starts when you log in and keeps running after you close the window."
           }
         }
       }
@@ -4232,6 +4414,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Network type"
+          }
+        }
+      }
+    },
+    "网络助手": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network Helper"
+          }
+        }
+      }
+    },
+    "网络助手正在等待你在系统设置中批准。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The network helper is waiting for your approval in System Settings."
+          }
+        }
+      }
+    },
+    "网络助手需要你在“系统设置 → 通用 → 登录项与扩展”中允许。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow the network helper in System Settings → General → Login Items & Extensions."
           }
         }
       }

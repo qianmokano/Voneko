@@ -44,3 +44,25 @@ jobs:
           git diff --exit-code Sources/VoCat/Resources/Localizable.xcstrings
       - name: Test
         run: swift test
+
+  bundle:
+    # Assembles VoCat.app (ad-hoc signed: the runner has no identity) so
+    # packaging breaks show up in review.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install libusb
+        run: brew install libusb pkg-config
+      - name: Build VoCat.app
+        run: macos/scripts/build-app.sh release
+      - name: Check bundle
+        run: |
+          app=macos/VoCat/.build/VoCat.app/Contents
+          for f in MacOS/VoCat Helpers/vocat Helpers/vocat-netd Library/LaunchAgents/com.vocat.agent.plist Library/LaunchDaemons/com.vocat.netd.plist Resources/Licenses/libusb-LGPL-2.1.txt Resources/en.lproj/Localizable.strings; do
+            test -e "$app/$f" || { echo "missing $f"; exit 1; }
+          done
+          otool -L "$app/Helpers/vocat" | grep -q '@executable_path/../Frameworks/libusb'
+          "$app/Helpers/vocat" version

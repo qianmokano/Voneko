@@ -587,3 +587,23 @@ struct LiveDaemonTests {
         #expect(open.status?.confirmed == true)
     }
 }
+
+@Suite struct SMSNotificationTests {
+    private func contact(_ peer: String, id: Int64?, unread: Int, direction: String = "inbound") -> SMSContact {
+        SMSContact(deviceId: "d", peer: peer, lastMessage: "hi", direction: direction, lastSmsId: id, unreadCount: unread)
+    }
+
+    @Test func reportsOnlyNewUnreadIncomingMessages() {
+        let before = [contact("a", id: 5, unread: 1), contact("b", id: 7, unread: 0)]
+        let previous = SMSContact.latestIDs(before)
+        let after = [
+            contact("a", id: 9, unread: 2),                        // new incoming
+            contact("b", id: 7, unread: 0),                        // unchanged
+            contact("c", id: 3, unread: 1),                        // new conversation
+            contact("d", id: 11, unread: 0),                       // already read elsewhere
+            contact("e", id: 12, unread: 1, direction: "outbound"), // our own reply
+        ]
+        #expect(SMSContact.newIncoming(after, since: previous).map(\.peer) == ["a", "c"])
+        #expect(SMSContact.newIncoming(before, since: previous).isEmpty)
+    }
+}
