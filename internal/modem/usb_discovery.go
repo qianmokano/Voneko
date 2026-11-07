@@ -3,6 +3,7 @@ package modem
 import (
 	"context"
 	"fmt"
+	"hash/fnv"
 	"sort"
 	"strconv"
 
@@ -63,6 +64,19 @@ func (discoverer USBDiscoverer) Discover(ctx context.Context) ([]Candidate, erro
 	return result, nil
 }
 
+// Data utun units span 100-899, stable per USB location so a reconnected
+// modem keeps its interface name (and Export Proxy bindings).
+const (
+	usbDataUnitBase  = 100
+	usbDataUnitRange = 800
+)
+
+func usbDataInterfaceName(location string) string {
+	hash := fnv.New32a()
+	_, _ = hash.Write([]byte(location))
+	return "utun" + strconv.Itoa(usbDataUnitBase+int(hash.Sum32()%usbDataUnitRange))
+}
+
 func candidateFromUSB(info usbdev.DeviceInfo) (Candidate, bool) {
 	vendorID, productID := usbdev.HexID(info.VendorID), usbdev.HexID(info.ProductID)
 	manufacturer, product := normalizeUSBIdentity(vendorID, productID, info.Manufacturer, info.Product)
@@ -82,6 +96,11 @@ func candidateFromUSB(info usbdev.DeviceInfo) (Candidate, bool) {
 		if item.LooksLikeQMI() {
 			if !hasQMI {
 				candidate.QMIControl = usbdev.Path(info.Location, item.Number)
+				if item.HasBulkPair() {
+					// The QMI interface's bulk pair carries raw-IP data, which
+					// the data path bridges to this utun.
+					candidate.NetworkInterface = usbDataInterfaceName(info.Location)
+				}
 				hasQMI = true
 			}
 			continue

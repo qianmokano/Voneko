@@ -28,6 +28,14 @@ type qmiDataSession interface {
 	Close() error
 }
 
+// dataHostLink is the host side of a QMI packet call on platforms where the
+// daemon itself moves packets (macOS: a utun bridged to the modem's bulk
+// endpoints). Close removes every host path it created.
+type dataHostLink interface {
+	Ready() error
+	Close() error
+}
+
 // atHostDataSession is a live host-side lease for the AT data backend. The
 // session owns its DHCP process and the protected policy routing generation;
 // Close must tear down every host path it created.

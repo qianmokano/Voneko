@@ -1,0 +1,186 @@
+package netd
+
+import (
+	"context"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+type fakeSystem struct {
+	mu         sync.Mutex
+	configured []string
+	routes     map[string]bool
+	removed    []string
+	peers      []*os.File
+}
+
+func (system *fakeSystem) OpenUTUN(unit int) (*os.File, string, error) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return nil, "", err
+	}
+	system.mu.Lock()
+	system.peers = append(system.peers, writer)
+	system.mu.Unlock()
+	return reader, "utun" + strconv.Itoa(unit), nil
+}
+
+func (system *fakeSystem) ConfigureIPv4(iface, address, peer string, mtu int) error {
+	system.mu.Lock()
+	defer system.mu.Unlock()
+	system.configured = append(system.configured, iface+" "+address+" "+peer)
+	return nil
+}
+
+func (system *fakeSystem) AddScopedDefault(iface string) error {
+	system.mu.Lock()
+	defer system.mu.Unlock()
+	if system.routes == nil {
+		system.routes = map[string]bool{}
+	}
+	system.routes[iface] = true
+	return nil
+}
+
+func (system *fakeSystem) RemoveScopedDefault(iface string) error {
+	system.mu.Lock()
+	defer system.mu.Unlock()
+	delete(system.routes, iface)
+	system.removed = append(system.removed, iface)
+	return nil
+}
+
+func startServer(t *testing.T, system System, uid uint32, allowed bool) string {
+	t.Helper()
+	directory, err := os.MkdirTemp("/tmp", "netd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(directory) })
+	path := filepath.Join(directory, "netd.sock")
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	server := &Server{
+		System:      system,
+		AllowedUIDs: map[uint32]bool{},
+		PeerUID:     func(*net.UnixConn) (uint32, error) { return uid, nil },
+	}
+	if allowed {
+		server.AllowedUIDs[uid] = true
+	}
+	done := make(chan struct{})
+	go func() {
+		_ = server.Serve(ctx, listener)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	return path
+}
+
+func TestClientOpensAndConfiguresUTUN(t *testing.T) {
+	system := &fakeSystem{}
+	path := startServer(t, system, 501, true)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	client, err := Dial(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, name, err := client.OpenUTUN(ctx, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if name != "utun200" {
+		t.Fatalf("name = %q", name)
+	}
+	// The descriptor really crossed the socket: data written by the "kernel"
+	// side arrives on it.
+	system.mu.Lock()
+	writer := system.peers[0]
+	system.mu.Unlock()
+	if _, err := writer.Write([]byte("pkt")); err != nil {
+		t.Fatal(err)
+	}
+	buffer := make([]byte, 3)
+	if _, err := file.Read(buffer); err != nil || string(buffer) != "pkt" {
+		t.Fatalf("passed descriptor read %q %v", buffer, err)
+	}
+
+	if err := client.ConfigureIPv4(ctx, name, "10.1.2.3", "10.64.64.64", 1500); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.AddScopedDefault(ctx, name); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.ConfigureIPv4(ctx, "utun201", "10.1.2.3", "10.64.64.64", 1500); err == nil {
+		t.Fatal("configured an interface this connection did not open")
+	}
+	if err := client.ConfigureIPv4(ctx, name, "not-an-ip", "10.64.64.64", 1500); err == nil {
+		t.Fatal("accepted an invalid address")
+	}
+	if _, _, err := client.OpenUTUN(ctx, 5); err == nil {
+		t.Fatal("accepted a reserved utun unit")
+	}
+
+	_ = client.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		system.mu.Lock()
+		cleaned := len(system.removed) == 1 && !system.routes[name]
+		system.mu.Unlock()
+		if cleaned {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("scoped route was not removed after the client disconnected")
+}
+
+func TestServerRejectsUnknownUID(t *testing.T) {
+	path := startServer(t, &fakeSystem{}, 502, false)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := Dial(ctx, path); err == nil || !strings.Contains(err.Error(), "not allowed") {
+		t.Fatalf("dial error = %v", err)
+	}
+}
+
+func TestRequestValidation(t *testing.T) {
+	valid := []Request{
+		{Op: OpPing},
+		{Op: OpOpenUTUN, Unit: 100},
+		{Op: OpConfigureIPv4, Interface: "utun100", Address: "100.64.0.2", Peer: "100.64.0.1"},
+		{Op: OpAddScopedDefault, Interface: "utun100"},
+	}
+	for _, request := range valid {
+		if err := request.validate(); err != nil {
+			t.Errorf("%+v rejected: %v", request, err)
+		}
+	}
+	invalid := []Request{
+		{Op: "exec"},
+		{Op: OpOpenUTUN, Unit: 1000},
+		{Op: OpConfigureIPv4, Interface: "en0", Address: "100.64.0.2", Peer: "100.64.0.1"},
+		{Op: OpConfigureIPv4, Interface: "utun100", Address: "::1", Peer: "100.64.0.1"},
+		{Op: OpConfigureIPv4, Interface: "utun100", Address: "100.64.0.2", Peer: "100.64.0.1", MTU: 100},
+		{Op: OpAddScopedDefault, Interface: "utun100; rm -rf /"},
+	}
+	for _, request := range invalid {
+		if err := request.validate(); err == nil {
+			t.Errorf("%+v accepted", request)
+		}
+	}
+}
