@@ -3,6 +3,7 @@ package netd
 import (
 	"context"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,6 +19,40 @@ type fakeSystem struct {
 	routes     map[string]bool
 	removed    []string
 	peers      []*os.File
+	owned      map[netip.Addr]bool
+	ipsec      []IPsecPlan
+	ipsecGone  []IPsecPlan
+	ipsecErr   error
+}
+
+func (system *fakeSystem) ConfigureIPv6(iface, address string, prefix int) error {
+	system.mu.Lock()
+	defer system.mu.Unlock()
+	system.configured = append(system.configured, iface+" "+address+"/"+strconv.Itoa(prefix))
+	return nil
+}
+
+func (system *fakeSystem) UTUNOwnsAddress(address netip.Addr) bool {
+	system.mu.Lock()
+	defer system.mu.Unlock()
+	return system.owned[address]
+}
+
+func (system *fakeSystem) InstallIPsec(plan IPsecPlan) error {
+	system.mu.Lock()
+	defer system.mu.Unlock()
+	if system.ipsecErr != nil {
+		return system.ipsecErr
+	}
+	system.ipsec = append(system.ipsec, plan)
+	return nil
+}
+
+func (system *fakeSystem) RemoveIPsec(plan IPsecPlan) error {
+	system.mu.Lock()
+	defer system.mu.Unlock()
+	system.ipsecGone = append(system.ipsecGone, plan)
+	return nil
 }
 
 func (system *fakeSystem) OpenUTUN(unit int) (*os.File, string, error) {
@@ -38,7 +73,8 @@ func (system *fakeSystem) ConfigureIPv4(iface, address, peer string, mtu int) er
 	return nil
 }
 
-func (system *fakeSystem) AddScopedDefault(iface string) error {
+func (system *fakeSystem) AddScopedDefault(iface, family string) error {
+	iface += " " + family
 	system.mu.Lock()
 	defer system.mu.Unlock()
 	if system.routes == nil {
@@ -48,7 +84,8 @@ func (system *fakeSystem) AddScopedDefault(iface string) error {
 	return nil
 }
 
-func (system *fakeSystem) RemoveScopedDefault(iface string) error {
+func (system *fakeSystem) RemoveScopedDefault(iface, family string) error {
+	iface += " " + family
 	system.mu.Lock()
 	defer system.mu.Unlock()
 	delete(system.routes, iface)
@@ -139,7 +176,7 @@ func TestClientOpensAndConfiguresUTUN(t *testing.T) {
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		system.mu.Lock()
-		cleaned := len(system.removed) == 1 && !system.routes[name]
+		cleaned := len(system.removed) == 1 && !system.routes[name+" inet"]
 		system.mu.Unlock()
 		if cleaned {
 			return

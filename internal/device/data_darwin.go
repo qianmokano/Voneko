@@ -563,14 +563,6 @@ func (manager *Manager) configureQMIDataHost(ctx context.Context, state *managed
 	}, nil
 }
 
-// netdSocketPath is overridable for development (VOCAT_NETD_SOCKET).
-func netdSocketPath() string {
-	if value := strings.TrimSpace(os.Getenv("VOCAT_NETD_SOCKET")); value != "" {
-		return value
-	}
-	return netd.DefaultSocketPath
-}
-
 // openDataHostLink is replaced in tests.
 var openDataHostLink = openUTUNDataHost
 
@@ -613,7 +605,7 @@ func openUTUNDataHost(ctx context.Context, candidate modem.Candidate, settings q
 	if err != nil {
 		return nil, err
 	}
-	helper, err := netd.Dial(ctx, netdSocketPath())
+	helper, err := netd.Dial(ctx, netd.SocketPath())
 	if err != nil {
 		return nil, fmt.Errorf("%w (is vocat-netd installed and running?)", err)
 	}
