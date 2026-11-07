@@ -63,18 +63,9 @@ struct CardSettingsView: View {
                 }
 
                 Section {
-                    LabeledContent("当前 APN") {
-                        Text(policy?.apn?.isEmpty == false ? "\(policy!.apn!) · \(policy?.ipVersion ?? "")" : String(localized: "模组默认"))
-                    }
+                    LabeledContent("当前 APN", value: currentAPNText)
                     ForEach(profiles) { profile in
-                        APNRow(
-                            profile: profile,
-                            inUse: profile.apn.caseInsensitiveCompare(policy?.apn ?? "") == .orderedSame,
-                            use: { Task { await use(profile) } },
-                            edit: { editing = APNEditing(id: profile.id, draft: CardAPNProfileDraft(profile), hasPassword: profile.hasPassword == true) },
-                            delete: { confirmDeleteProfile = profile }
-                        )
-                        .disabled(busy)
+                        apnRow(profile)
                     }
                     HStack {
                         if policy?.apn?.isEmpty == false {
@@ -199,6 +190,24 @@ struct CardSettingsView: View {
         ) { profile in
             Button("删除", role: .destructive) { Task { await delete(profile) } }
         }
+    }
+
+    private var currentAPNText: String {
+        guard let apn = policy?.apn, !apn.isEmpty else { return String(localized: "模组默认") }
+        return "\(apn) · \(policy?.ipVersion ?? "IPV4V6")"
+    }
+
+    private func apnRow(_ profile: CardAPNProfile) -> some View {
+        let inUse = profile.apn.caseInsensitiveCompare(policy?.apn ?? "") == .orderedSame
+        let draft = APNEditing(id: profile.id, draft: CardAPNProfileDraft(profile), hasPassword: profile.hasPassword == true)
+        return APNRow(
+            profile: profile,
+            inUse: inUse,
+            use: { Task { await use(profile) } },
+            edit: { editing = draft },
+            delete: { confirmDeleteProfile = profile }
+        )
+        .disabled(busy)
     }
 
     private var iccid: String? {
