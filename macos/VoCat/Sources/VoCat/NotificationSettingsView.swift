@@ -41,7 +41,7 @@ struct NotificationChannel: Identifiable, Hashable, Sendable {
         NotificationChannel(id: "telegram", title: "Telegram", systemImage: "paperplane", fields: [
             Field(key: "bot_token", label: "Bot Token", kind: .secret),
             Field(key: "chat_id", label: "Chat ID", kind: .text()),
-            Field(key: "admin_id", label: "管理员 ID", kind: .text(prompt: "可远程控制 Bot 的用户")),
+            Field(key: "admin_id", label: "管理员 ID", kind: .text(prompt: String(localized: "可远程控制 Bot 的用户"))),
             Field(key: "base_url", label: "API 地址", kind: .text(prompt: "https://api.telegram.org")),
             Field(key: "proxy", label: "代理", kind: .text(prompt: "socks5://host:port")),
         ], testable: true),
@@ -200,7 +200,7 @@ private struct ChannelEditor: View {
     private func editor(for field: NotificationChannel.Field) -> some View {
         switch field.kind {
         case .text(let prompt):
-            TextField(String(localized: field.label), text: textBinding(field), prompt: prompt.isEmpty ? nil : Text(prompt))
+            TextField(String(localized: field.label), text: textBinding(field), prompt: prompt.isEmpty ? nil : Text(verbatim: prompt))
         case .integer:
             TextField(String(localized: field.label), text: textBinding(field))
         case .secret:
