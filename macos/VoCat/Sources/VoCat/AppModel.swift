@@ -139,6 +139,18 @@ final class AppModel {
         }
     }
 
+    func setFlightMode(_ device: Device, enabled: Bool) async {
+        do {
+            try await client.setFlightMode(deviceID: device.id, enabled: enabled)
+            lastActionError = nil
+        } catch VoCatError.api(_, "vowifi_owns_airplane_mode", _) {
+            lastActionError = String(localized: "VoWiFi 开启时飞行模式保持开启。请先关闭 VoWiFi。")
+        } catch {
+            lastActionError = error.localizedDescription
+        }
+        await refreshDevices()
+    }
+
     func device(id: Device.ID?) -> Device? {
         guard let id else { return nil }
         return devices.first { $0.id == id }

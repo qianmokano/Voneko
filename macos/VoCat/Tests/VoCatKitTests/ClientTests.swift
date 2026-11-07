@@ -296,6 +296,16 @@ struct LiveDaemonTests {
         }
     }
 
+    /// With VoWiFi enabled the daemon refuses airplane-mode changes before
+    /// touching the modem. Skipped otherwise, since it would toggle the radio.
+    @Test func flightModeLockedWhileVoWiFiEnabled() async throws {
+        let client = VoCatClient()
+        guard let device = try await client.devices().devices.first(where: { $0.vowifiEnabled == true }) else { return }
+        await #expect(throws: VoCatError.api(status: 409, code: "vowifi_owns_airplane_mode", message: "airplane mode is locked on while VoWiFi is enabled")) {
+            try await client.setFlightMode(deviceID: device.id, enabled: false)
+        }
+    }
+
     /// A disabled task never runs, so creating one sends nothing.
     @Test func disabledTaskRoundTrips() async throws {
         let client = VoCatClient()
