@@ -32,6 +32,7 @@ final class AppModel {
     private(set) var cpuHistory: [Sample] = []
     private(set) var rxHistory: [Sample] = []
     private(set) var txHistory: [Sample] = []
+    private(set) var smsContacts: [SMSContact] = []
     var lastActionError: String?
 
     private var sampleCounter = 0
@@ -47,6 +48,7 @@ final class AppModel {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshDevices()
+                await self?.refreshSMSContacts()
                 try? await Task.sleep(for: .seconds(5))
             }
         }
@@ -85,6 +87,18 @@ final class AppModel {
             record(error)
         }
     }
+
+    /// Conversations, newest first; drives the SMS list and the unread badge.
+    func refreshSMSContacts() async {
+        guard connection == .online else { return }
+        do {
+            smsContacts = try await client.smsContacts()
+        } catch {
+            record(error)
+        }
+    }
+
+    var unreadSMS: Int { smsContacts.reduce(0) { $0 + $1.unreadCount } }
 
     func setVoWiFi(_ device: Device, enabled: Bool) async {
         do {
