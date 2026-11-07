@@ -193,6 +193,45 @@ struct LiveDaemonTests {
         if let contact = contacts.first { _ = try await client.smsThread(contact, limit: 5) }
         #expect(try await !client.logHistory(lines: 20).isEmpty)
         if let id = devices.devices.first?.id { _ = try await client.esimOverview(deviceID: id) }
+        _ = try await client.smsSettings()
+        _ = try await client.vowifiSettings()
+        _ = try await client.loggingSettings()
+        _ = try await client.preferences()
+        let notifications = try await client.notificationSettings()
+        #expect(notifications["telegram"] != nil)
+    }
+
+    /// Saving each channel exactly as read (masked secrets included) must
+    /// leave the stored settings unchanged.
+    @Test func unchangedNotificationSaveKeepsSecrets() async throws {
+        let client = VoCatClient()
+        let before = try await client.notificationSettings()
+        for (channel, document) in before {
+            let after = try await client.saveNotification(channel: channel, document)
+            #expect(after[channel] == document, "\(channel) changed on a no-op save")
+        }
+        #expect(try await client.notificationSettings() == before)
+    }
+
+    /// `AT+CSQ` only reads signal quality.
+    @Test func runsHarmlessATCommand() async throws {
+        let client = VoCatClient()
+        let id = try #require(try await client.devices().devices.first?.id)
+        let reply = try await client.executeAT(deviceID: id, command: "AT+CSQ")
+        #expect(reply.succeeded)
+        #expect(reply.lines.hasPrefix("+CSQ:"))
+    }
+
+    @Test func refusesDisruptiveATWithoutForce() async throws {
+        let client = VoCatClient()
+        let id = try #require(try await client.devices().devices.first?.id)
+        // validateATCommand rejects this before it reaches the modem.
+        do {
+            _ = try await client.executeAT(deviceID: id, command: "AT+CFUN=1,1")
+            Issue.record("daemon accepted a guarded command")
+        } catch VoCatError.api(_, let code, _) {
+            #expect(code == "unsafe_at_command")
+        }
     }
 
     @Test func logStreamConnects() async throws {
@@ -277,5 +316,32 @@ struct LiveDaemonTests {
         #expect(SMSLength.segments("€") == (1, 2, false))
         #expect(SMSLength.segments(String(repeating: "中", count: 70)) == (1, 70, true))
         #expect(SMSLength.segments(String(repeating: "中", count: 71)) == (2, 71, true))
+    }
+}
+
+@Suite struct ToolsAndSettingsTests {
+    @Test func decodesATReplyAndStripsFinal() throws {
+        let reply = try VoCatClient.decode(ATReply.self, status: 200, body: Array(#"{"data":{"response":"+CSQ: 20,99\nOK","final":"OK","duration_ms":42,"urcs":null}}"#.utf8))
+        #expect(reply.succeeded)
+        #expect(reply.lines == "+CSQ: 20,99")
+        #expect(reply.durationMs == 42)
+        let failed = try VoCatClient.decode(ATReply.self, status: 200, body: Array(#"{"data":{"response":"+CME ERROR: 10","final":"+CME ERROR: 10","duration_ms":0,"urcs":[]}}"#.utf8))
+        #expect(!failed.succeeded)
+        #expect(failed.lines.isEmpty)
+    }
+
+    @Test func decodesUSSDDialog() throws {
+        let open = try VoCatClient.decode(USSDReply.self, status: 200, body: Array(#"{"data":{"result":{"status":"awaiting_input","text":"1. Balance","raw":"","dcs":15,"continueable":true},"session_id":"s1"}}"#.utf8))
+        #expect(open.awaitingInput)
+        #expect(open.sessionId == "s1")
+        let done = try VoCatClient.decode(USSDReply.self, status: 200, body: Array(#"{"data":{"result":{"status":"final","text":"£5.00","raw":"","dcs":null,"continueable":false},"session_id":""}}"#.utf8))
+        #expect(!done.awaitingInput)
+    }
+
+    @Test func notificationDocumentsKeepSnakeCaseKeys() throws {
+        let body = Array(#"{"data":{"telegram":{"enabled":true,"bot_token":"********","device_ids":null}}}"#.utf8)
+        let documents = try VoCatClient.decode([String: NotificationDocument].self, status: 200, body: body, decoder: JSONDecoder())
+        #expect(documents["telegram"]?["bot_token"] == .string("********"))
+        #expect(documents["telegram"]?["device_ids"] == .null)
     }
 }

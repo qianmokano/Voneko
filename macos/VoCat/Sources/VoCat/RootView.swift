@@ -80,6 +80,7 @@ struct RootView: View {
         case .devices: DevicesView()
         case .sms: SMSView()
         case .logs: LogsView()
+        case .settings: SettingsView().navigationTitle("设置")
         default: ComingSoonView(item: item)
         }
     }

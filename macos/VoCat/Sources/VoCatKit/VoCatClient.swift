@@ -104,10 +104,23 @@ public final class VoCatClient: Sendable {
         _ method: String,
         _ path: String,
         body: [UInt8]?,
-        as type: T.Type
+        as type: T.Type,
+        decoder: JSONDecoder = VoCatJSON.decoder
     ) async throws -> T {
         let (head, payload) = try await perform(method: method, path: Self.apiPath(path), body: body)
-        return try Self.decode(T.self, status: head.status, body: payload)
+        return try Self.decode(T.self, status: head.status, body: payload, decoder: decoder)
+    }
+
+    /// Like `get`/`send`, but keys are passed through untouched. For free-form
+    /// documents (notification configs) whose keys must round-trip exactly.
+    public func document<T: Decodable & Sendable>(
+        _ method: String,
+        _ path: String,
+        body: (any Encodable & Sendable)? = nil,
+        as type: T.Type = T.self
+    ) async throws -> T {
+        let encoded = try body.map { try Array(JSONEncoder().encode($0)) }
+        return try await request(method, path, body: encoded, as: T.self, decoder: JSONDecoder())
     }
 
     static func apiPath(_ path: String) -> String {
@@ -115,7 +128,12 @@ public final class VoCatClient: Sendable {
         return "/api" + (path.hasPrefix("/") ? path : "/" + path)
     }
 
-    static func decode<T: Decodable>(_ type: T.Type, status: Int, body: [UInt8]) throws -> T {
+    static func decode<T: Decodable>(
+        _ type: T.Type,
+        status: Int,
+        body: [UInt8],
+        decoder: JSONDecoder = VoCatJSON.decoder
+    ) throws -> T {
         let data = Data(body)
         guard (200..<300).contains(status) else {
             let detail = (try? VoCatJSON.decoder.decode(ErrorEnvelope.self, from: data))?.error
@@ -130,9 +148,9 @@ public final class VoCatClient: Sendable {
         let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
         do {
             if let dictionary = object as? [String: Any], dictionary.keys.contains("data") {
-                return try VoCatJSON.decoder.decode(DataEnvelope<T>.self, from: data).data
+                return try decoder.decode(DataEnvelope<T>.self, from: data).data
             }
-            return try VoCatJSON.decoder.decode(T.self, from: data)
+            return try decoder.decode(T.self, from: data)
         } catch {
             throw VoCatError.protocolError("decode \(T.self): \(error)")
         }
