@@ -158,17 +158,25 @@ struct HTTPReader {
 }
 
 enum HTTPRequest {
-    static func encode(method: String, path: String, body: [UInt8]?, accept: String) -> [UInt8] {
+    static func encode(
+        method: String, path: String, body: [UInt8]?, accept: String, contentType: String = "application/json"
+    ) -> [UInt8] {
         var head = "\(method) \(path) HTTP/1.1\r\n"
         head += "Host: vocatd\r\n"
         head += "User-Agent: VoCat-macOS\r\n"
-        head += "Accept: \(accept)\r\n"
+        head += "Accept: \(headerValue(accept))\r\n"
         head += "Connection: close\r\n"
         if let body {
-            head += "Content-Type: application/json\r\n"
+            head += "Content-Type: \(headerValue(contentType))\r\n"
             head += "Content-Length: \(body.count)\r\n"
         }
         head += "\r\n"
         return Array(head.utf8) + (body ?? [])
+    }
+
+    /// Header values come partly from plugin pages; never let one end the
+    /// header line.
+    static func headerValue(_ value: String) -> String {
+        String(value.unicodeScalars.filter { $0 != "\r" && $0 != "\n" && $0 != "\0" })
     }
 }

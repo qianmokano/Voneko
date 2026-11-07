@@ -19,6 +19,7 @@ struct ProxyView: View {
     @State private var addingRule = false
     @State private var confirmDisable: UpstreamProxy?
     @State private var confirmDelete: UpstreamProxy?
+    @State private var openPanel: PluginPanel?
 
     var body: some View {
         Form {
@@ -109,9 +110,37 @@ struct ProxyView: View {
             } footer: {
                 Text("按 SIM 归属国（MCC）为没有绑定的配置选择代理。").foregroundStyle(.secondary)
             }
+
+            let panels = model.pluginContributions(at: "proxy")
+            if !panels.isEmpty {
+                Section("插件") {
+                    ForEach(panels, id: \.contribution.id) { panel in
+                        Button {
+                            openPanel = PluginPanel(pluginID: panel.plugin.id, contributionID: panel.contribution.id)
+                        } label: {
+                            LabeledContent {
+                                Image(systemName: "arrow.up.forward.app")
+                            } label: {
+                                Label(panel.contribution.label, systemImage: "puzzlepiece")
+                                Text(panel.plugin.name)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("代理")
+        .sheet(item: $openPanel) { panel in
+            NavigationStack {
+                PluginPageView(pluginID: panel.pluginID, contributionID: panel.contributionID)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("完成") { openPanel = nil } }
+                    }
+            }
+            .frame(minWidth: 720, minHeight: 520)
+        }
         .toolbar { RefreshToolbarItem() }
         .task { await reload() }
         .sheet(item: $editingProxy) { draft in
@@ -561,4 +590,10 @@ private struct RuleEditor: View {
             }
             .sorted { $0.countryName.localizedStandardCompare($1.countryName) == .orderedAscending }
     }
+}
+
+struct PluginPanel: Identifiable {
+    let pluginID: String
+    let contributionID: String
+    var id: String { pluginID + "/" + contributionID }
 }

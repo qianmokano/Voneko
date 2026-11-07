@@ -8,6 +8,11 @@ struct DeviceToolsSection: View {
     var body: some View {
         Section("工具") {
             NavigationLink {
+                DeviceConfigView(device: device)
+            } label: {
+                Label("设备配置", systemImage: "slider.horizontal.3")
+            }
+            NavigationLink {
                 ATConsoleView(device: device)
             } label: {
                 Label("AT 控制台", systemImage: "terminal")
