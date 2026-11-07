@@ -1,0 +1,118 @@
+import Foundation
+import Observation
+import VoCatKit
+
+enum ConnectionState: Equatable {
+    case connecting
+    case online
+    /// The socket is missing or refused: vocatd is not running.
+    case daemonStopped
+    case failed(String)
+}
+
+struct Sample: Identifiable, Equatable {
+    let id: Int
+    let date: Date
+    let value: Double
+}
+
+/// App-wide state. Device polling runs for the life of the app so the menu
+/// bar stays current; host metrics are polled only while the overview is on
+/// screen (same cadences as the web UI: devices 5 s, host 2 s).
+@MainActor
+@Observable
+final class AppModel {
+    let client: VoCatClient
+    private(set) var connection: ConnectionState = .connecting
+    private(set) var devices: [Device] = []
+    private(set) var deviceLimit: Int?
+    private(set) var dashboardDevices: [DashboardDevice] = []
+    private(set) var host: DashboardHost?
+    private(set) var system: SystemInfo?
+    private(set) var cpuHistory: [Sample] = []
+    private(set) var rxHistory: [Sample] = []
+    private(set) var txHistory: [Sample] = []
+    var lastActionError: String?
+
+    private var sampleCounter = 0
+    private var pollTask: Task<Void, Never>?
+    static let historyLength = 60
+
+    init(client: VoCatClient = VoCatClient()) {
+        self.client = client
+    }
+
+    func start() {
+        guard pollTask == nil else { return }
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshDevices()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    func refreshDevices() async {
+        do {
+            let response = try await client.devices()
+            devices = response.devices
+            deviceLimit = response.deviceLimit
+            connection = .online
+            if system == nil { system = try? await client.systemInfo() }
+        } catch {
+            record(error)
+        }
+    }
+
+    func refreshDashboard() async {
+        do {
+            dashboardDevices = try await client.dashboardDevices()
+        } catch {
+            record(error)
+        }
+    }
+
+    func refreshHost() async {
+        do {
+            let value = try await client.dashboardHost()
+            host = value
+            sampleCounter += 1
+            let now = Date()
+            append(&cpuHistory, Sample(id: sampleCounter, date: now, value: value.perf.cpuPercent))
+            append(&rxHistory, Sample(id: sampleCounter, date: now, value: value.perf.netRxBps))
+            append(&txHistory, Sample(id: sampleCounter, date: now, value: value.perf.netTxBps))
+        } catch {
+            record(error)
+        }
+    }
+
+    func setVoWiFi(_ device: Device, enabled: Bool) async {
+        do {
+            try await client.setVoWiFi(deviceID: device.id, enabled: enabled)
+            lastActionError = nil
+            await refreshDevices()
+        } catch {
+            lastActionError = error.localizedDescription
+        }
+    }
+
+    func device(id: Device.ID?) -> Device? {
+        guard let id else { return nil }
+        return devices.first { $0.id == id }
+    }
+
+    private func append(_ history: inout [Sample], _ sample: Sample) {
+        history.append(sample)
+        if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
+    }
+
+    private func record(_ error: Error) {
+        if error is CancellationError { return }
+        switch error {
+        case VoCatError.daemonUnavailable:
+            connection = .daemonStopped
+        default:
+            connection = .failed(error.localizedDescription)
+        }
+    }
+}

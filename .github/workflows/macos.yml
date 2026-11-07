@@ -24,3 +24,17 @@ jobs:
         run: go test ./...
       - name: Build
         run: go build -o vocat ./cmd/vocat
+
+  swift:
+    # The Liquid Glass APIs (macOS 26 SDK) must be present at compile time,
+    # even though the app gates them with #available and still runs on 15.
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: macos/VoCat
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test
