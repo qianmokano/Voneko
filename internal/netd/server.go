@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
+	"strconv"
 	"sync"
 	"syscall"
 )
@@ -17,8 +20,16 @@ import (
 type System interface {
 	OpenUTUN(unit int) (*os.File, string, error)
 	ConfigureIPv4(iface, address, peer string, mtu int) error
-	AddScopedDefault(iface string) error
-	RemoveScopedDefault(iface string) error
+	ConfigureIPv6(iface, address string, prefix int) error
+	AddScopedDefault(iface, family string) error
+	RemoveScopedDefault(iface, family string) error
+	// UTUNOwnsAddress reports whether address is assigned to a utun in the
+	// VoCat unit range.
+	UTUNOwnsAddress(address netip.Addr) bool
+	// InstallIPsec adds every entry or none: on failure it removes only the
+	// entries this call added, leaving pre-existing ones alone.
+	InstallIPsec(plan IPsecPlan) error
+	RemoveIPsec(plan IPsecPlan) error
 }
 
 // PeerUID returns the effective UID of the process on the other end of conn.
@@ -66,8 +77,12 @@ func (server *Server) Serve(ctx context.Context, listener *net.UnixListener) err
 // session tracks what one connection configured, so it can be undone.
 type session struct {
 	utuns  map[string]bool
-	routes map[string]bool
+	routes map[scopedRoute]bool
+	ipsec  map[string]IPsecPlan
+	nextID int
 }
+
+type scopedRoute struct{ iface, family string }
 
 func (server *Server) handle(ctx context.Context, conn *net.UnixConn) {
 	defer conn.Close()
@@ -77,7 +92,7 @@ func (server *Server) handle(ctx context.Context, conn *net.UnixConn) {
 		_ = writeResponse(conn, Response{Error: "caller is not allowed"}, nil)
 		return
 	}
-	state := &session{utuns: map[string]bool{}, routes: map[string]bool{}}
+	state := &session{utuns: map[string]bool{}, routes: map[scopedRoute]bool{}, ipsec: map[string]IPsecPlan{}}
 	defer server.cleanup(state)
 
 	go func() {
@@ -128,23 +143,67 @@ func (server *Server) dispatch(state *session, request Request) (Response, *os.F
 			return Response{Error: err.Error()}, nil
 		}
 		return Response{OK: true, Interface: request.Interface}, nil
+	case OpConfigureIPv6:
+		if !state.utuns[request.Interface] {
+			return Response{Error: "interface was not opened by this connection"}, nil
+		}
+		if err := server.System.ConfigureIPv6(request.Interface, request.Address, request.Prefix); err != nil {
+			return Response{Error: err.Error()}, nil
+		}
+		return Response{OK: true, Interface: request.Interface}, nil
 	case OpAddScopedDefault:
 		if !state.utuns[request.Interface] {
 			return Response{Error: "interface was not opened by this connection"}, nil
 		}
-		if err := server.System.AddScopedDefault(request.Interface); err != nil {
+		family := request.Family
+		if family == "" {
+			family = FamilyInet
+		}
+		if err := server.System.AddScopedDefault(request.Interface, family); err != nil {
 			return Response{Error: err.Error()}, nil
 		}
-		state.routes[request.Interface] = true
+		state.routes[scopedRoute{request.Interface, family}] = true
 		return Response{OK: true, Interface: request.Interface}, nil
+	case OpInstallIPsec:
+		plan := *request.IPsec
+		for _, address := range plan.LocalAddresses() {
+			if !server.System.UTUNOwnsAddress(address) {
+				return Response{Error: fmt.Sprintf("local address %s is not on a VoCat utun", address)}, nil
+			}
+		}
+		// InstallIPsec is all-or-nothing and never touches entries it did
+		// not add, so a failure needs no cleanup here.
+		if err := server.System.InstallIPsec(plan); err != nil {
+			return Response{Error: err.Error()}, nil
+		}
+		state.nextID++
+		id := strconv.Itoa(state.nextID)
+		state.ipsec[id] = plan
+		server.logger().Info("installed IPsec plan", "sas", len(plan.SAs), "policies", len(plan.Policies))
+		return Response{OK: true, ID: id}, nil
+	case OpRemoveIPsec:
+		plan, ok := state.ipsec[request.ID]
+		if !ok {
+			return Response{Error: "unknown IPsec plan"}, nil
+		}
+		delete(state.ipsec, request.ID)
+		if err := server.System.RemoveIPsec(plan); err != nil {
+			return Response{Error: err.Error()}, nil
+		}
+		return Response{OK: true, ID: request.ID}, nil
 	}
 	return Response{Error: "unsupported operation"}, nil
 }
 
 func (server *Server) cleanup(state *session) {
-	for iface := range state.routes {
-		if err := server.System.RemoveScopedDefault(iface); err != nil {
-			server.logger().Debug("remove scoped route", "interface", iface, "error", err)
+	for _, plan := range state.ipsec {
+		if err := server.System.RemoveIPsec(plan); err != nil {
+			server.logger().Warn("remove IPsec plan", "error", err)
+		}
+	}
+	for route := range state.routes {
+		if err := server.System.RemoveScopedDefault(route.iface, route.family); err != nil {
+			server.logger().Debug("remove scoped route", "interface", route.iface, "family", route.family, "error", err)
 		}
 	}
 }

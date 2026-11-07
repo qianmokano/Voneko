@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux && !darwin
 
 package ike
 
@@ -16,3 +16,5 @@ func defaultChildSAInstaller() ChildSAInstaller {
 func (unsupportedInstaller) Install(context.Context, ChildSAConfig) (ChildSAHandle, error) {
 	return nil, errors.New("kernel CHILD_SA installation is supported only on Linux")
 }
+
+const platformRequiresUDPEncapsulation = false

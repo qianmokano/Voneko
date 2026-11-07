@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"strconv"
@@ -82,18 +83,103 @@ func (DarwinSystem) ConfigureIPv4(iface, address, peer string, mtu int) error {
 	return run("/sbin/ifconfig", args...)
 }
 
+// ConfigureIPv6 adds an IPv6 address with the given prefix length.
+func (DarwinSystem) ConfigureIPv6(iface, address string, prefix int) error {
+	return run("/sbin/ifconfig", iface, "inet6", address, "prefixlen", strconv.Itoa(prefix), "alias", "up")
+}
+
+func familyFlag(family string) string {
+	if family == FamilyInet6 {
+		return "-inet6"
+	}
+	return "-inet"
+}
+
 // AddScopedDefault installs "default -interface iface" scoped to iface. Only
-// sockets bound to iface (IP_BOUND_IF) see it; the primary default route is
-// unchanged.
-func (DarwinSystem) AddScopedDefault(iface string) error {
-	_ = run("/sbin/route", "-n", "delete", "-inet", "-ifscope", iface, "default")
-	return run("/sbin/route", "-n", "add", "-inet", "-ifscope", iface, "default", "-interface", iface)
+// sockets bound to iface (IP_BOUND_IF, or to one of its addresses) see it;
+// the primary default route is unchanged.
+func (DarwinSystem) AddScopedDefault(iface, family string) error {
+	flag := familyFlag(family)
+	_ = run("/sbin/route", "-n", "delete", flag, "-ifscope", iface, "default")
+	return run("/sbin/route", "-n", "add", flag, "-ifscope", iface, "default", "-interface", iface)
 }
 
 // RemoveScopedDefault deletes the scoped default route. It fails harmlessly
 // when the interface is already gone.
-func (DarwinSystem) RemoveScopedDefault(iface string) error {
-	return run("/sbin/route", "-n", "delete", "-inet", "-ifscope", iface, "default")
+func (DarwinSystem) RemoveScopedDefault(iface, family string) error {
+	return run("/sbin/route", "-n", "delete", familyFlag(family), "-ifscope", iface, "default")
+}
+
+// UTUNOwnsAddress checks the live interface list.
+func (DarwinSystem) UTUNOwnsAddress(address netip.Addr) bool {
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return false
+	}
+	for _, iface := range interfaces {
+		if !ValidUTUNName(iface.Name) {
+			continue
+		}
+		unit, err := strconv.Atoi(strings.TrimPrefix(iface.Name, "utun"))
+		if err != nil || unit < MinUTUNUnit || unit > MaxUTUNUnit {
+			continue
+		}
+		addresses, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, value := range addresses {
+			prefix, ok := value.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			if candidate, ok := netip.AddrFromSlice(prefix.IP); ok && candidate.Unmap() == address {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func runSetkey(script string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), commandTimout)
+	defer cancel()
+	command := exec.CommandContext(ctx, "/usr/sbin/setkey", "-c")
+	command.Stdin = strings.NewReader(script)
+	output, err := command.CombinedOutput()
+	// setkey -c reports per-line failures on its output with a zero exit.
+	if text := strings.TrimSpace(string(output)); err != nil || text != "" {
+		if err == nil {
+			err = fmt.Errorf("rejected")
+		}
+		return fmt.Errorf("setkey: %w: %s", err, text)
+	}
+	return nil
+}
+
+// InstallIPsec applies the plan through PF_KEY one entry at a time, so a
+// failure (for example an SPI that already exists) rolls back exactly the
+// entries this call added.
+func (DarwinSystem) InstallIPsec(plan IPsecPlan) error {
+	entries := plan.installEntries()
+	for index, entry := range entries {
+		if err := runSetkey(entry.add); err != nil {
+			for undo := index - 1; undo >= 0; undo-- {
+				_ = runSetkey(entries[undo].remove)
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+// RemoveIPsec deletes every entry of the plan, tolerating ones already gone.
+func (DarwinSystem) RemoveIPsec(plan IPsecPlan) error {
+	err := runSetkey(plan.removeScript())
+	if err != nil && strings.Contains(err.Error(), "No such file or directory") {
+		return nil
+	}
+	return err
 }
 
 // PeerCredentialUID reads the connecting process's effective UID with

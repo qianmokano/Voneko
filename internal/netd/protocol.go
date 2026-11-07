@@ -9,9 +9,13 @@
 //     caller's descriptor;
 //   - configure_ipv4: point-to-point address and MTU on a utun this
 //     connection opened;
-//   - add_scoped_default: an interface-scoped default route (route -ifscope).
-//     The system default route is never changed, so only sockets bound to the
-//     interface (IP_BOUND_IF) use the cellular link.
+//   - configure_ipv6: an IPv6 address and prefix length on such a utun;
+//   - add_scoped_default: an interface-scoped default route (route -ifscope)
+//     for inet or inet6. The system default route is never changed, so only
+//     sockets bound to the interface (IP_BOUND_IF, or bound to one of its
+//     addresses) use the link;
+//   - install_ipsec / remove_ipsec: transport-mode ESP SAs and policies
+//     (ipsec-3gpp) whose local addresses sit on a VoCat utun.
 //
 // Requests are newline-delimited JSON. Everything a connection configured is
 // removed when it disconnects.
@@ -20,17 +24,31 @@ package netd
 import (
 	"fmt"
 	"net/netip"
+	"os"
 	"regexp"
+	"strings"
 )
 
 // DefaultSocketPath is where vocat-netd listens.
 const DefaultSocketPath = "/var/run/vocat-netd.sock"
 
+// SocketPath is the helper socket clients use: VOCAT_NETD_SOCKET when set
+// (development), otherwise DefaultSocketPath.
+func SocketPath() string {
+	if value := strings.TrimSpace(os.Getenv("VOCAT_NETD_SOCKET")); value != "" {
+		return value
+	}
+	return DefaultSocketPath
+}
+
 // Operations.
 const (
 	OpOpenUTUN         = "open_utun"
 	OpConfigureIPv4    = "configure_ipv4"
+	OpConfigureIPv6    = "configure_ipv6"
 	OpAddScopedDefault = "add_scoped_default"
+	OpInstallIPsec     = "install_ipsec"
+	OpRemoveIPsec      = "remove_ipsec"
 	OpPing             = "ping"
 )
 
@@ -42,6 +60,12 @@ type Request struct {
 	Address   string `json:"address,omitempty"`
 	Peer      string `json:"peer,omitempty"`
 	MTU       int    `json:"mtu,omitempty"`
+	Prefix    int    `json:"prefix,omitempty"`
+	// Family is "inet" (default) or "inet6" for add_scoped_default.
+	Family string     `json:"family,omitempty"`
+	IPsec  *IPsecPlan `json:"ipsec,omitempty"`
+	// ID names an installed IPsec plan for remove_ipsec.
+	ID string `json:"id,omitempty"`
 }
 
 // Response answers one Request. open_utun responses carry the utun
@@ -50,7 +74,14 @@ type Response struct {
 	OK        bool   `json:"ok"`
 	Error     string `json:"error,omitempty"`
 	Interface string `json:"interface,omitempty"`
+	ID        string `json:"id,omitempty"`
 }
+
+// Address families for add_scoped_default.
+const (
+	FamilyInet  = "inet"
+	FamilyInet6 = "inet6"
+)
 
 const (
 	// MinUTUNUnit and MaxUTUNUnit bound the units VoCat may request, keeping
@@ -91,9 +122,34 @@ func (request Request) validate() error {
 			return fmt.Errorf("MTU %d outside %d-%d", request.MTU, MinMTU, MaxMTU)
 		}
 		return nil
+	case OpConfigureIPv6:
+		if !ValidUTUNName(request.Interface) {
+			return fmt.Errorf("invalid interface %q", request.Interface)
+		}
+		local, err := netip.ParseAddr(request.Address)
+		if err != nil || !local.Is6() || local.Is4In6() || local.Zone() != "" || local.IsUnspecified() || local.IsMulticast() || local.IsLinkLocalUnicast() {
+			return fmt.Errorf("invalid IPv6 address %q", request.Address)
+		}
+		if request.Prefix < 1 || request.Prefix > 128 {
+			return fmt.Errorf("IPv6 prefix %d outside 1-128", request.Prefix)
+		}
+		return nil
 	case OpAddScopedDefault:
 		if !ValidUTUNName(request.Interface) {
 			return fmt.Errorf("invalid interface %q", request.Interface)
+		}
+		if request.Family != "" && request.Family != FamilyInet && request.Family != FamilyInet6 {
+			return fmt.Errorf("invalid family %q", request.Family)
+		}
+		return nil
+	case OpInstallIPsec:
+		if request.IPsec == nil {
+			return fmt.Errorf("missing IPsec plan")
+		}
+		return request.IPsec.validate()
+	case OpRemoveIPsec:
+		if request.ID == "" {
+			return fmt.Errorf("missing IPsec plan id")
 		}
 		return nil
 	default:
