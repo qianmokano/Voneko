@@ -41,9 +41,16 @@ enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
     ] }
 }
 
+/// A sidebar destination: a built-in page or a plugin's page.
+enum SidebarRoute: Hashable {
+    case item(SidebarItem)
+    case plugin(pluginID: String, contributionID: String)
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var selection: SidebarItem? = .overview
+    @Environment(\.locale) private var locale
+    @State private var selection: SidebarRoute? = .item(.overview)
 
     var body: some View {
         NavigationSplitView {
@@ -53,7 +60,16 @@ struct RootView: View {
                         ForEach(items) { item in
                             Label(item.title, systemImage: item.systemImage)
                                 .badge(item == .sms ? model.unreadSMS : 0)
-                                .tag(item)
+                                .tag(SidebarRoute.item(item))
+                        }
+                    }
+                }
+                let pages = model.pluginContributions(at: "sidebar")
+                if !pages.isEmpty {
+                    Section("插件") {
+                        ForEach(pages, id: \.contribution.id) { page in
+                            Label(page.contribution.title(chinese: chinese), systemImage: "puzzlepiece")
+                                .tag(SidebarRoute.plugin(pluginID: page.plugin.id, contributionID: page.contribution.id))
                         }
                     }
                 }
@@ -68,10 +84,18 @@ struct RootView: View {
             case .connecting where model.devices.isEmpty:
                 ProgressView("正在连接 VoCat 服务…")
             default:
-                detail(for: selection ?? .overview)
+                switch selection ?? .item(.overview) {
+                case .item(let item):
+                    detail(for: item)
+                case .plugin(let pluginID, let contributionID):
+                    PluginPageView(pluginID: pluginID, contributionID: contributionID)
+                        .id("\(pluginID)/\(contributionID)")
+                }
             }
         }
     }
+
+    private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
 
     @ViewBuilder
     private func detail(for item: SidebarItem) -> some View {
@@ -83,8 +107,8 @@ struct RootView: View {
         case .proxy: ProxyView()
         case .exportProxy: ExportProxyView()
         case .logs: LogsView()
+        case .extensions: ExtensionsView()
         case .settings: SettingsView().navigationTitle("设置")
-        default: ComingSoonView(item: item)
         }
     }
 }
@@ -107,14 +131,5 @@ struct DaemonUnavailableView: View {
             Button("重试") { Task { await model.refreshDevices() } }
                 .vocatButton(prominent: true)
         }
-    }
-}
-
-struct ComingSoonView: View {
-    let item: SidebarItem
-
-    var body: some View {
-        ContentUnavailableView(item.title, systemImage: item.systemImage, description: Text("此页面将在后续版本中提供。"))
-            .navigationTitle(item.title)
     }
 }

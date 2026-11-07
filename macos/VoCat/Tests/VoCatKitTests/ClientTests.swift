@@ -234,6 +234,28 @@ struct LiveDaemonTests {
         }
     }
 
+    /// Saving the configuration exactly as read (masked PIN included) must
+    /// change nothing. The setters it triggers only update in-memory state.
+    @Test func unchangedDeviceConfigSaveIsANoOp() async throws {
+        let client = VoCatClient()
+        let id = try #require(try await client.devices().devices.first?.id)
+        let before = try await client.deviceConfig(id: id)
+        #expect(before["id"] == .string(id))
+        let saved = try await client.saveDeviceConfig(id: id, before)
+        #expect(saved == before)
+        #expect(try await client.deviceConfig(id: id) == before)
+    }
+
+    @Test func pluginsFollowDeveloperMode() async throws {
+        let client = VoCatClient()
+        let developer = try await client.systemInfo().developer == true
+        do {
+            _ = try await client.plugins()
+        } catch VoCatError.api(_, let code, _) {
+            #expect(!developer && code == "extensions_unavailable")
+        }
+    }
+
     /// A disabled task never runs, so creating one sends nothing.
     @Test func disabledTaskRoundTrips() async throws {
         let client = VoCatClient()
@@ -433,5 +455,52 @@ struct LiveDaemonTests {
         #expect(bindings.first?.upstreamProxyId == "p")
         let countries = try VoCatClient.decode([ProxyCountry].self, status: 200, body: Array(#"{"data":[{"country_code":"AE","country_name":"United Arab Emirates","mccs":["424","430"]}]}"#.utf8))
         #expect(countries.first?.mccs == ["424", "430"])
+    }
+}
+
+@Suite struct ExtensionTests {
+    private func path(_ url: String, _ method: String = "GET") -> String? {
+        PluginRoute.daemonPath(for: URL(string: url)!, pluginID: "demo-plugin", method: method)
+    }
+
+    @Test func mapsPluginPagesOntoDaemonPaths() {
+        #expect(PluginRoute.pageURL(pluginID: "demo-plugin", entry: "ui/index.html")?.absoluteString == "vocat-plugin://demo-plugin/ui/index.html")
+        #expect(path("vocat-plugin://demo-plugin/ui/index.html") == "/plugin-assets/demo-plugin/ui/index.html")
+        #expect(path("vocat-plugin://demo-plugin/app.js?v=2") == "/plugin-assets/demo-plugin/app.js?v=2")
+        #expect(path("vocat-plugin://demo-plugin/plugin-assets/demo-plugin/a.css") == "/plugin-assets/demo-plugin/a.css")
+        #expect(path("vocat-plugin://demo-plugin/api/devices") == "/api/devices")
+        #expect(path("vocat-plugin://demo-plugin/api/extensions/demo-plugin/backend/run", "POST") == "/api/extensions/demo-plugin/backend/run")
+    }
+
+    @Test func refusesEscapesAndOtherPlugins() {
+        #expect(path("vocat-plugin://other-plugin/index.html") == nil)
+        #expect(path("vocat-plugin://demo-plugin/plugin-assets/other-plugin/index.html") == nil)
+        #expect(path("vocat-plugin://demo-plugin/a/%2E%2E/b") == nil)
+        #expect(path("https://demo-plugin/index.html") == nil)
+        #expect(path("vocat-plugin://demo-plugin/") == nil)
+        #expect(path("vocat-plugin://demo-plugin/index.html", "POST") == nil)
+    }
+
+    @Test func multipartCarriesPackageAndChecksum() {
+        let form = MultipartForm(fields: ["sha256": "abc", "empty": ""], file: (name: "package", filename: "p\".zip", data: Data([1, 2, 3])), boundary: "B")
+        let text = String(decoding: form.body, as: UTF8.self)
+        #expect(form.contentType == "multipart/form-data; boundary=B")
+        #expect(text.contains("name=\"sha256\"\r\n\r\nabc\r\n"))
+        #expect(!text.contains("name=\"empty\""))
+        #expect(text.contains("name=\"package\"; filename=\"p.zip\""))
+        #expect(form.body.suffix(9) == Array("\r\n--B--\r\n".utf8))
+    }
+
+    @Test func headerValuesCannotEndTheLine() {
+        let request = String(decoding: HTTPRequest.encode(method: "POST", path: "/x", body: [], accept: "a\r\nX-Evil: 1", contentType: "text/plain\nX: y"), as: UTF8.self)
+        #expect(!request.contains("\r\nX-Evil"))
+        #expect(!request.contains("\nX: y"))
+    }
+
+    @Test func decodesPlugins() throws {
+        let body = #"{"data":[{"schema_version":1,"id":"demo-plugin","name":"Demo","version":"1.0","contributions":[{"id":"main","label":"Demo","label_zh":"演示","location":"sidebar","entry":"index.html"}],"enabled":true,"backend_available":false,"backend_running":false,"installed_at":"2026-11-07T00:00:00Z","sha256":"ff"}]}"#
+        let plugin = try #require(try VoCatClient.decode([InstalledPlugin].self, status: 200, body: Array(body.utf8)).first)
+        #expect(plugin.contributions?.first?.title(chinese: true) == "演示")
+        #expect(plugin.contributions?.first?.title(chinese: false) == "Demo")
     }
 }
