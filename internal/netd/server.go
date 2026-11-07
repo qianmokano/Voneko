@@ -26,6 +26,8 @@ type System interface {
 	// UTUNOwnsAddress reports whether address is assigned to a utun in the
 	// VoCat unit range.
 	UTUNOwnsAddress(address netip.Addr) bool
+	// InstallIPsec adds every entry or none: on failure it removes only the
+	// entries this call added, leaving pre-existing ones alone.
 	InstallIPsec(plan IPsecPlan) error
 	RemoveIPsec(plan IPsecPlan) error
 }
@@ -169,9 +171,9 @@ func (server *Server) dispatch(state *session, request Request) (Response, *os.F
 				return Response{Error: fmt.Sprintf("local address %s is not on a VoCat utun", address)}, nil
 			}
 		}
+		// InstallIPsec is all-or-nothing and never touches entries it did
+		// not add, so a failure needs no cleanup here.
 		if err := server.System.InstallIPsec(plan); err != nil {
-			// A partial setkey run may have added entries; remove them.
-			_ = server.System.RemoveIPsec(plan)
 			return Response{Error: err.Error()}, nil
 		}
 		state.nextID++

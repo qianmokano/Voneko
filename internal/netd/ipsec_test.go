@@ -119,7 +119,7 @@ func TestIPsecInstallRequiresOwnedAddressAndCleansUp(t *testing.T) {
 	t.Fatal("remaining IPsec plan was not removed on disconnect")
 }
 
-func TestIPsecInstallFailureRollsBack(t *testing.T) {
+func TestIPsecInstallFailureLeavesOtherEntries(t *testing.T) {
 	system := &fakeSystem{owned: map[netip.Addr]bool{netip.MustParseAddr("10.0.0.2"): true}, ipsecErr: errors.New("setkey failed")}
 	path := startServer(t, system, 501, true)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -134,8 +134,10 @@ func TestIPsecInstallFailureRollsBack(t *testing.T) {
 	}
 	system.mu.Lock()
 	defer system.mu.Unlock()
-	if len(system.ipsecGone) != 1 {
-		t.Fatalf("partial install not rolled back: %d", len(system.ipsecGone))
+	// Rollback belongs to InstallIPsec; the server must not delete entries
+	// that may belong to someone else.
+	if len(system.ipsecGone) != 0 {
+		t.Fatalf("server removed a plan it never installed: %d", len(system.ipsecGone))
 	}
 }
 
