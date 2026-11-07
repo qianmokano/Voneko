@@ -1618,22 +1618,22 @@
         }
       }
     },
+    "后台服务生成的通知、Telegram 消息和错误提示使用此语言。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications, Telegram messages and error messages from the background service use this language."
+          }
+        }
+      }
+    },
     "后台未运行": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Service not running"
-          }
-        }
-      }
-    },
-    "后台生成的通知和 Telegram 消息使用此语言。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications and Telegram messages from the background service use this language."
           }
         }
       }
@@ -3968,6 +3968,26 @@
         }
       }
     },
+    "界面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface"
+          }
+        }
+      }
+    },
+    "界面语言": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App language"
+          }
+        }
+      }
+    },
     "留空则清除。": {
       "localizations": {
         "en": {
@@ -4104,6 +4124,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Run Now"
+          }
+        }
+      }
+    },
+    "立即重新启动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relaunch Now"
           }
         }
       }
@@ -4748,16 +4778,6 @@
         }
       }
     },
-    "语言": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Language"
-          }
-        }
-      }
-    },
     "请求头（Name: value）": {
       "localizations": {
         "en": {
@@ -4794,6 +4814,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Follow MBN"
+          }
+        }
+      }
+    },
+    "跟随系统": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow System"
+          }
+        }
+      }
+    },
+    "跟随系统时使用“系统设置 → 通用 → 语言与地区”中的设置。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow System uses the setting in System Settings → General → Language & Region."
           }
         }
       }
@@ -5108,6 +5148,16 @@
         }
       }
     },
+    "通知语言": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification language"
+          }
+        }
+      }
+    },
     "通过 PC/SC 读卡器访问 SIM，只支持 VoWiFi 短信和通话。": {
       "localizations": {
         "en": {
@@ -5190,6 +5240,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Profile ICCID"
+          }
+        }
+      }
+    },
+    "重新启动 VoCat 后生效。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takes effect after VoCat relaunches."
           }
         }
       }
