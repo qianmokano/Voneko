@@ -256,6 +256,46 @@ struct LiveDaemonTests {
         }
     }
 
+    /// Read-only modem queries plus a stored (unused) APN profile round trip.
+    @Test func readsRadioAndCardSettings() async throws {
+        let client = VoCatClient()
+        let device = try #require(try await client.devices().devices.first)
+        _ = try await client.operatorSelection(deviceID: device.id)
+        _ = try await client.cellLock(deviceID: device.id)
+        _ = try await client.cells(deviceID: device.id)
+        _ = try await client.cellularIMS(deviceID: device.id)
+        _ = try await client.modemAPNs(deviceID: device.id)
+        let iccid = try #require(device.modem?.iccid)
+        let before = try await client.cardPolicy(iccid: iccid)
+        let created = try await client.saveCardAPNProfile(iccid: iccid, id: nil, CardAPNProfileDraft(apn: "vocatkit.test"))
+        do {
+            #expect(created.apn == "vocatkit.test")
+            var draft = CardAPNProfileDraft(created)
+            draft.authType = "PAP"
+            draft.username = "u"
+            #expect(try await client.saveCardAPNProfile(iccid: iccid, id: created.id, draft).authType == "PAP")
+        } catch {
+            try await client.deleteCardAPNProfile(iccid: iccid, id: created.id)
+            throw error
+        }
+        try await client.deleteCardAPNProfile(iccid: iccid, id: created.id)
+        #expect(try await !client.cardAPNProfiles(iccid: iccid).contains { $0.id == created.id })
+        // Profiles are only candidates; the policy's APN is unchanged.
+        #expect(try await client.cardPolicy(iccid: iccid).apn == before.apn)
+    }
+
+    /// E911 is for US SIMs; others are refused after reading the identity.
+    @Test func e911RefusesNonUSSIM() async throws {
+        let client = VoCatClient()
+        let device = try #require(try await client.devices().devices.first)
+        do {
+            let session = try await client.openE911(deviceID: device.id)
+            if let id = session.id { try await client.closeE911(deviceID: device.id, session: id) }
+        } catch VoCatError.api(_, let code, _) {
+            #expect(code == "e911_not_us")
+        }
+    }
+
     /// A disabled task never runs, so creating one sends nothing.
     @Test func disabledTaskRoundTrips() async throws {
         let client = VoCatClient()
@@ -502,5 +542,48 @@ struct LiveDaemonTests {
         let plugin = try #require(try VoCatClient.decode([InstalledPlugin].self, status: 200, body: Array(body.utf8)).first)
         #expect(plugin.contributions?.first?.title(chinese: true) == "演示")
         #expect(plugin.contributions?.first?.title(chinese: false) == "Demo")
+    }
+}
+
+@Suite struct RadioTests {
+    @Test func decodesRadioShapes() throws {
+        let selection = try VoCatClient.decode(OperatorSelection.self, status: 200, body: Array(#"{"data":{"access_technology":"","mode":"automatic","plmn":""}}"#.utf8))
+        #expect(selection.mode == "automatic")
+        let manual = try VoCatClient.decode(OperatorSelection.self, status: 200, body: Array(#"{"data":{"access_technology":7,"mode":"manual","plmn":"23415"}}"#.utf8))
+        #expect(manual.accessTechnology == .number(7))
+        let cells = try VoCatClient.decode(CellList.self, status: 200, body: Array(#"{"data":{"items":[{"earfcn":1300,"pci":12,"plmn":"23415","source":"serving","rsrp":-95}],"neighborsStatus":"available"}}"#.utf8))
+        #expect(cells.items?.first?.target == CellLockTarget(earfcn: 1300, pci: 12))
+        let unlocked = try VoCatClient.decode(CellLockStatus.self, status: 200, body: Array(#"{"data":{"target":null}}"#.utf8))
+        #expect(unlocked.target == nil)
+        let ims = try VoCatClient.decode(CellularIMSStatus.self, status: 200, body: Array(#"{"data":{"changed":false,"configured":false,"cs_registered":false,"mode":"mbn_default","rebooting":false,"registered":false,"supported":true,"volte_capable":true}}"#.utf8))
+        #expect(ims.voltecapable == true)
+        #expect(ims.mode == "mbn_default")
+    }
+
+    @Test func decodesScanEvents() throws {
+        let event = ServerSentEvent(event: "operator_scan", data: #"{"scanId":"scan-1","status":"complete","candidates":[{"status":"current","operatorName":"vodafone UK","shortName":"voda","plmn":"23415","countryCode":"GB","rats":["LTE"],"includesPcsDigit":false}]}"#)
+        let update = try event.decode(OperatorScanEvent.self)
+        #expect(update.candidates?.first?.displayName == "vodafone UK")
+    }
+
+    @Test func cardPolicyChangeSendsOnlySetFields() throws {
+        let object = try #require(JSONSerialization.jsonObject(with: VoCatJSON.encoder.encode(CardPolicyChange(mbnProfile: ""))) as? [String: Any])
+        #expect(object.keys.sorted() == ["mbn_profile"])
+        var draft = CardAPNProfileDraft(apn: "internet")
+        draft.clearPassword = true
+        let body = try #require(JSONSerialization.jsonObject(with: VoCatJSON.encoder.encode(draft)) as? [String: Any])
+        #expect(body["password"] == nil)
+        #expect(body["clear_password"] as? Bool == true)
+        #expect(body["roaming_ip_version"] as? String == "IP")
+        #expect(body["auth_type"] as? String == "NONE")
+    }
+
+    @Test func decodesE911Sessions() throws {
+        let fallback = try VoCatClient.decode(E911Session.self, status: 200, body: Array(#"{"data":{"carrier":{"id":"tmo","name":"T-Mobile","method":"ts43_websheet","verified":false,"portal_url":"https://example.com"},"setup_error":"entitlement refused"}}"#.utf8))
+        #expect(fallback.id == nil)
+        #expect(fallback.setupError == "entitlement refused")
+        let open = try VoCatClient.decode(E911Session.self, status: 200, body: Array(#"{"data":{"id":"abc","carrier":{"id":"att","name":"AT&T","method":"att_nsds","verified":true},"expires_at":"2026-11-07T10:00:00Z","terms":"Terms","status":{"address":{"street":"1 Main St","unit":"","city":"Austin","state":"TX","zip":"78701"},"address_status":"valid","wifi_calling":true,"location_accepted":true,"terms_accepted":true,"confirmed":true},"portal_available":false}}"#.utf8))
+        #expect(open.status?.address?.singleLine == "1 Main St, Austin, TX 78701")
+        #expect(open.status?.confirmed == true)
     }
 }

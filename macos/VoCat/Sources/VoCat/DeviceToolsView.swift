@@ -13,6 +13,21 @@ struct DeviceToolsSection: View {
                 Label("设备配置", systemImage: "slider.horizontal.3")
             }
             NavigationLink {
+                RadioView(device: device)
+            } label: {
+                Label("网络与运营商", systemImage: "antenna.radiowaves.left.and.right")
+            }
+            NavigationLink {
+                CardSettingsView(device: device)
+            } label: {
+                Label("SIM 卡设置", systemImage: "simcard")
+            }
+            NavigationLink {
+                E911View(device: device)
+            } label: {
+                Label("E911 紧急地址", systemImage: "staroflife")
+            }
+            NavigationLink {
                 ATConsoleView(device: device)
             } label: {
                 Label("AT 控制台", systemImage: "terminal")
