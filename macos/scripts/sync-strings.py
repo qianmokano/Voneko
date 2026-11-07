@@ -6,7 +6,7 @@ The script builds the package with the compiler's string extraction turned on
 (.stringsdata files, one per source file) and merges the result into the
 catalog with xcstringstool: new keys are added, removed ones marked stale.
 
-  sync-strings.py            sync, then list strings with no English yet
+  sync-strings.py            sync (dropping strings no longer in the sources), then list strings with no English yet
   sync-strings.py --check    same, but exit 1 if any are missing (CI)
   sync-strings.py --apply F  also fill English from JSON file F
                              ({"中文": "English"} or {"中文": {"one":…,"other":…}})
@@ -70,6 +70,9 @@ def main(argv):
     catalog = json.loads(CATALOG.read_text())
     if "--apply" in argv:
         apply(catalog, json.loads(pathlib.Path(argv[argv.index("--apply") + 1]).read_text()))
+    stale = [k for k, v in catalog["strings"].items() if v.get("extractionState") == "stale"]
+    for key in stale:
+        del catalog["strings"][key]
     catalog["strings"] = dict(sorted(catalog["strings"].items()))
     CATALOG.write_text(json.dumps(catalog, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
 
@@ -77,13 +80,14 @@ def main(argv):
         k for k, v in catalog["strings"].items()
         if CJK.search(k) and v.get("extractionState") != "stale" and "en" not in v.get("localizations", {})
     ]
-    stale = [k for k, v in catalog["strings"].items() if v.get("extractionState") == "stale"]
     for key in missing:
         print(f"missing English: {key}")
-    if stale:
-        print(f"{len(stale)} stale strings (no longer in the sources)")
+    for key in stale:
+        print(f"removed (no longer in the sources): {key}")
     print(f"{len(catalog['strings'])} strings, {len(missing)} without English")
-    if "--check" in argv and (missing or stale):
+    # In CI a removal means the committed catalog was out of date; the
+    # workflow's git diff catches that.
+    if "--check" in argv and missing:
         return 1
     return 0
 
