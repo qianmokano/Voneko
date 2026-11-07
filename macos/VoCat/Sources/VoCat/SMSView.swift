@@ -26,6 +26,11 @@ struct SMSView: View {
             }
             .searchable(text: $search, placement: .toolbar, prompt: Text("搜索号码或内容"))
             .navigationTitle("短信")
+            .onChange(of: model.openSMSContact, initial: true) {
+                guard let id = model.openSMSContact else { return }
+                if let contact = model.smsContacts.first(where: { $0.id == id }) { path = [contact] }
+                model.openSMSContact = nil
+            }
             .navigationSubtitle(model.unreadSMS > 0 ? String(localized: "\(model.unreadSMS) 条未读") : "")
             .toolbar {
                 ToolbarItem {

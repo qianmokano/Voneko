@@ -3,6 +3,10 @@
 // Command vocat-netd is VoCat's privileged network helper. It runs as root
 // (LaunchDaemon) and lets the console user's vocatd create utun interfaces,
 // assign their addresses and add interface-scoped routes. See internal/netd.
+//
+// Inside the app bundle the helper serves only processes signed by its own
+// team with the identifier com.vocat.agent. Development installs, which are
+// unsigned, name the allowed UIDs with -allow-uid instead.
 package main
 
 import (
@@ -28,7 +32,7 @@ func main() {
 
 func run() error {
 	socketPath := flag.String("socket", netd.DefaultSocketPath, "helper socket path")
-	allow := flag.String("allow-uid", "", "comma-separated UIDs allowed to call the helper")
+	allow := flag.String("allow-uid", "", "comma-separated UIDs allowed to call the helper (development installs; replaces the code-signature check)")
 	flag.Parse()
 	if os.Geteuid() != 0 {
 		return fmt.Errorf("must run as root")
@@ -45,10 +49,23 @@ func run() error {
 		}
 		allowed[uint32(uid)] = true
 	}
-	if len(allowed) == 0 {
-		return fmt.Errorf("-allow-uid is required")
-	}
 	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	var authorize netd.Authorizer
+	if len(allowed) > 0 {
+		authorize = netd.AllowUIDs(netd.PeerCredentialUID, allowed)
+		logger.Info("authorizing callers by uid", "allowed_uids", *allow)
+	} else {
+		team := netd.SelfTeamID()
+		if team == "" {
+			return fmt.Errorf("the helper is not signed with a team ID; pass -allow-uid for a development install")
+		}
+		requirement, err := netd.CallerRequirement(team, netd.CallerIdentifier)
+		if err != nil {
+			return err
+		}
+		authorize = netd.RequireCodeSignature(requirement)
+		logger.Info("authorizing callers by code signature", "requirement", requirement)
+	}
 	listener, err := netd.Listen(*socketPath)
 	if err != nil {
 		return err
@@ -56,12 +73,11 @@ func run() error {
 	defer os.Remove(*socketPath)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	logger.Info("vocat-netd listening", "socket", *socketPath, "allowed_uids", *allow)
+	logger.Info("vocat-netd listening", "socket", *socketPath)
 	server := &netd.Server{
-		System:      netd.DarwinSystem{},
-		AllowedUIDs: allowed,
-		PeerUID:     netd.PeerCredentialUID,
-		Logger:      logger,
+		System:    netd.DarwinSystem{},
+		Authorize: authorize,
+		Logger:    logger,
 	}
 	return server.Serve(ctx, listener)
 }

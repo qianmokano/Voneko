@@ -27,7 +27,7 @@
 ```
 VoCat.app
 ├─ Contents/MacOS/VoCat              SwiftUI 前端（主窗口 + 菜单栏 MenuBarExtra）
-├─ Contents/MacOS/vocat              Go 命令行：serve / mcp / doctor / carrier
+├─ Contents/Helpers/vocat            Go 命令行：serve / mcp / doctor / carrier
 ├─ Contents/Library/LaunchAgents/com.vocat.agent.plist      → vocat serve（以当前用户身份运行）
 ├─ Contents/Library/LaunchDaemons/com.vocat.netd.plist      → vocat-netd（以 root 运行）
 ├─ Contents/Helpers/vocat-netd       特权网络 helper（Go，只提供最小 API）
@@ -101,7 +101,7 @@ VoCat.app
   - 一端用 go-sdk 的 `mcp.StdioTransport`；
   - 另一端用 `mcp.StreamableClientTransport`，它的 `http.Client` 通过 `DialContext` 连接 Unix 套接字；
   - 两端之间原样双向转发 JSON-RPC 消息。
-- 设置页提供可直接复制的配置命令，例如：`claude mcp add vocat -- /Applications/VoCat.app/Contents/MacOS/vocat mcp`。
+- 设置页提供可直接复制的配置命令，例如：`claude mcp add vocat -- /Applications/VoCat.app/Contents/Helpers/vocat mcp`。
 - MCP 的开关沿用现有的 `VOCAT_MCP_ENABLED`。
 
 ## 阶段 3：macOS 硬件层（Go，darwin 平台专用）
