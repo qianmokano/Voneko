@@ -211,3 +211,34 @@ public extension VoCatClient {
         component.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) ?? component
     }
 }
+
+extension ModemSummary {
+    /// The daemon reports 0 for readings the modem doesn't have (radio off,
+    /// no service); treat those as missing.
+    private static func reading(_ value: Int?) -> Int? { value == 0 ? nil : value }
+
+    public var currentSignalDbm: Int? { Self.reading(signalDbm) }
+
+    /// RSRP / RSRQ / SINR, or nil when none is reported.
+    public var lteMetrics: String? {
+        let values = [signalRsrp, signalRsrq, signalSinr].map(Self.reading)
+        guard values.contains(where: { $0 != nil }) else { return nil }
+        return values.map { $0.map(String.init) ?? "—" }.joined(separator: " / ")
+    }
+
+    /// "Band · channel", or nil when neither is reported.
+    public var bandDescription: String? {
+        let band = radioBand.flatMap { $0.isEmpty ? nil : $0 }
+        let channel = Self.reading(radioChannel).map(String.init)
+        let parts = [band, channel].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    public var networkDescription: String? {
+        let parts = [networkMode, networkDuplex].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
+    /// The network the modem is registered on, if any.
+    public var servingOperator: String? { `operator`.flatMap { $0.isEmpty ? nil : $0 } }
+}

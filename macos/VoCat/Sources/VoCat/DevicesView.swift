@@ -157,17 +157,20 @@ struct DeviceDetailView: View {
     @ViewBuilder
     private var cellular: some View {
         let modem = device.modem
-        LabeledValue(label: "运营商", value: device.operatorName)
-        LabeledValue(label: "网络制式", value: [modem?.networkMode, modem?.networkDuplex].compactMap { $0 }.joined(separator: " "))
-        LabeledValue(label: "频段", value: modem?.radioBand.map { band in
-            modem?.radioChannel.map { "\(band) · \($0)" } ?? band
-        })
-        LabeledContent("信号") { SignalLabel(dbm: modem?.signalDbm) }
-        LabeledValue(label: "RSRP / RSRQ / SINR", value: [
-            modem?.signalRsrp.map { "\($0)" },
-            modem?.signalRsrq.map { "\($0)" },
-            modem?.signalSinr.map { "\($0)" },
-        ].map { $0 ?? "—" }.joined(separator: " / "))
+        if device.flightMode == true {
+            // Radio off: the modem has no network, band or signal to report.
+            LabeledValue(label: "SIM 归属运营商", value: modem?.homeCarrierName)
+            Label(device.vowifiEnabled == true
+                ? "射频已关闭（VoWiFi 模式），没有蜂窝信号。"
+                : "射频已关闭（飞行模式），没有蜂窝信号。", systemImage: "airplane")
+                .foregroundStyle(.secondary)
+        } else {
+            LabeledValue(label: "运营商", value: modem?.servingOperator ?? modem?.homeCarrierName)
+            LabeledValue(label: "网络制式", value: modem?.networkDescription)
+            LabeledValue(label: "频段", value: modem?.bandDescription)
+            LabeledContent("信号") { SignalLabel(dbm: modem?.currentSignalDbm) }
+            LabeledValue(label: "RSRP / RSRQ / SINR", value: modem?.lteMetrics)
+        }
     }
 
     @ViewBuilder
