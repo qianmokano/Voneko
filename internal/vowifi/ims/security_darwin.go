@@ -42,7 +42,7 @@ func (darwinIPSecInstaller) Install(ctx context.Context, config IPSecSAConfig) (
 	}
 	helper, err := dialIPsecHelper(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v (is vocat-netd installed and running?)", ErrIPSecInstall, err)
+		return nil, fmt.Errorf("%w: %v", ErrIPSecInstall, netd.Explain(err))
 	}
 	id, err := helper.InstallIPsec(ctx, plan)
 	// The plan held the only other copy of the keys.
