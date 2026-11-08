@@ -21,6 +21,24 @@ type Client struct {
 	pending []byte
 }
 
+// ErrCallerRejected means the helper is running but refused this process:
+// in the packaged app, its code signature check failed.
+var ErrCallerRejected = errors.New("vocat-netd rejected this process")
+
+// rejectedResponse is the helper's error text for a refused caller.
+const rejectedResponse = "caller is not allowed"
+
+// Explain adds the likely cause to an error from Dial.
+func Explain(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, ErrCallerRejected) {
+		return fmt.Errorf("%w: its code signature check failed. If VoCat was just updated, restart VoCat's background service so it runs the new version", err)
+	}
+	return fmt.Errorf("%w (is vocat-netd installed and running?)", err)
+}
+
 // Dial connects to the helper socket.
 func Dial(ctx context.Context, path string) (*Client, error) {
 	if path == "" {
@@ -32,8 +50,11 @@ func Dial(ctx context.Context, path string) (*Client, error) {
 		return nil, fmt.Errorf("connect to vocat-netd at %s: %w", path, err)
 	}
 	client := &Client{conn: conn.(*net.UnixConn)}
-	if _, _, err := client.call(ctx, Request{Op: OpPing}); err != nil {
+	if response, _, err := client.call(ctx, Request{Op: OpPing}); err != nil {
 		_ = client.Close()
+		if response.Error == rejectedResponse {
+			return nil, ErrCallerRejected
+		}
 		return nil, err
 	}
 	return client, nil

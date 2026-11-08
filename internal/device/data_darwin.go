@@ -607,7 +607,7 @@ func openUTUNDataHost(ctx context.Context, candidate modem.Candidate, settings q
 	}
 	helper, err := netd.Dial(ctx, netd.SocketPath())
 	if err != nil {
-		return nil, fmt.Errorf("%w (is vocat-netd installed and running?)", err)
+		return nil, netd.Explain(err)
 	}
 	file, name, err := helper.OpenUTUN(ctx, unit)
 	if err != nil {

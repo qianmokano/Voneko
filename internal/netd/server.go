@@ -105,12 +105,12 @@ type scopedRoute struct{ iface, family string }
 func (server *Server) handle(ctx context.Context, conn *net.UnixConn) {
 	defer conn.Close()
 	if server.Authorize == nil {
-		_ = writeResponse(conn, Response{Error: "caller is not allowed"}, nil)
+		_ = writeResponse(conn, Response{Error: rejectedResponse}, nil)
 		return
 	}
 	if err := server.Authorize(conn); err != nil {
 		server.logger().Warn("rejected helper client", "error", err)
-		_ = writeResponse(conn, Response{Error: "caller is not allowed"}, nil)
+		_ = writeResponse(conn, Response{Error: rejectedResponse}, nil)
 		return
 	}
 	state := &session{utuns: map[string]bool{}, routes: map[scopedRoute]bool{}, ipsec: map[string]IPsecPlan{}}
