@@ -469,6 +469,16 @@
         }
       }
     },
+    "SIM 归属运营商": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SIM home carrier"
+          }
+        }
+      }
+    },
     "SIM 没有写入号码时，可以手动填写，用于短信和通知中显示。这些设置跟随 SIM 卡，换到其他设备也会生效。": {
       "localizations": {
         "en": {
@@ -2008,12 +2018,32 @@
         }
       }
     },
+    "射频已关闭（VoWiFi 模式），没有蜂窝信号。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radio off (VoWiFi mode), no cellular signal."
+          }
+        }
+      }
+    },
     "射频已关闭（飞行模式或 VoWiFi 模式），扫描网络和小区信息不可用。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The radio is off (airplane or VoWiFi mode), so network scans and cell information are unavailable."
+          }
+        }
+      }
+    },
+    "射频已关闭（飞行模式），没有蜂窝信号。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radio off (airplane mode), no cellular signal."
           }
         }
       }
