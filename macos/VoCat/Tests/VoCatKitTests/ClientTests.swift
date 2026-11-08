@@ -617,3 +617,29 @@ struct LiveDaemonTests {
         #expect(SMSContact.newIncoming(before, since: previous).isEmpty)
     }
 }
+
+@Suite struct RadioReadingTests {
+    private func modem(_ json: String) throws -> ModemSummary {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(ModemSummary.self, from: Data(json.utf8))
+    }
+
+    @Test func radioOffZerosAreMissing() throws {
+        let off = try modem(#"{"radio_band":"","radio_channel":0,"signal_dbm":0,"signal_rsrp":0,"signal_rsrq":0,"signal_sinr":0,"network_mode":"","network_duplex":"","operator":""}"#)
+        #expect(off.bandDescription == nil)
+        #expect(off.lteMetrics == nil)
+        #expect(off.currentSignalDbm == nil)
+        #expect(off.networkDescription == nil)
+        #expect(off.servingOperator == nil)
+    }
+
+    @Test func liveReadingsAreShown() throws {
+        let on = try modem(#"{"radio_band":"B20","radio_channel":6300,"signal_dbm":-85,"signal_rsrp":-101,"signal_rsrq":-11,"signal_sinr":0,"network_mode":"LTE","network_duplex":"FDD","operator":"vodafone UK"}"#)
+        #expect(on.bandDescription == "B20 · 6300")
+        #expect(on.lteMetrics == "-101 / -11 / —")
+        #expect(on.currentSignalDbm == -85)
+        #expect(on.networkDescription == "LTE FDD")
+        #expect(on.servingOperator == "vodafone UK")
+    }
+}
