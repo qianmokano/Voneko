@@ -2,6 +2,7 @@ package netd
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"os"
@@ -190,8 +191,15 @@ func TestServerRejectsUnknownUID(t *testing.T) {
 	path := startServer(t, &fakeSystem{}, 502, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := Dial(ctx, path); err == nil || !strings.Contains(err.Error(), "not allowed") {
+	_, err := Dial(ctx, path)
+	if !errors.Is(err, ErrCallerRejected) {
 		t.Fatalf("dial error = %v", err)
+	}
+	if hint := Explain(err).Error(); !strings.Contains(hint, "restart VoCat's background service") {
+		t.Fatalf("hint = %s", hint)
+	}
+	if hint := Explain(errors.New("connect: no such file")).Error(); !strings.Contains(hint, "installed and running") {
+		t.Fatalf("connect hint = %s", hint)
 	}
 }
 

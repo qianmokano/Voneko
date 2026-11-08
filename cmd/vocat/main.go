@@ -16,6 +16,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"vocat/internal/binwatch"
 
 	"golang.org/x/term"
 
@@ -638,6 +639,17 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 		syscall.SIGTERM,
 	)
 	defer stopSignals()
+
+	// Under launchd (the packaged app's LaunchAgent), restart when an update
+	// replaces this binary: launchd's KeepAlive starts the new version, which
+	// vocat-netd's code-signature check accepts again.
+	if binwatch.LaunchdService(agentLaunchdLabel) {
+		if executable, err := binwatch.Executable(); err == nil {
+			go binwatch.Watch(signalContext, logger, executable, binwatch.Options{}, func() {
+				_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+			})
+		}
+	}
 
 	serverError := make(chan error, 1)
 	go func() {

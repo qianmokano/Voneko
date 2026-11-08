@@ -100,7 +100,7 @@ func (darwinUserspaceInstaller) Install(ctx context.Context, config ChildSAConfi
 	defer cancelSetup()
 	host, err := dialUTUNHost(setupContext)
 	if err != nil {
-		return nil, fmt.Errorf("ike: %w (is vocat-netd installed and running?)", err)
+		return nil, fmt.Errorf("ike: %w", netd.Explain(err))
 	}
 	tun, name, err := host.OpenUTUN(setupContext, darwinTunnelUnit(config.Name))
 	if err != nil {
