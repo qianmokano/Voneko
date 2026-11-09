@@ -6,6 +6,7 @@ import VoCatKit
 struct DevicesView: View {
     @Environment(AppModel.self) private var model
     @State private var path: [Device.ID] = []
+    @State private var adding = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -19,12 +20,32 @@ struct DevicesView: View {
             .listStyle(.inset)
             .overlay {
                 if model.devices.isEmpty {
-                    ContentUnavailableView("未发现设备", systemImage: "simcard", description: Text("插入模组后会自动出现在这里。"))
+                    ContentUnavailableView {
+                        Label("还没有设备", systemImage: "simcard")
+                    } description: {
+                        Text("插入模组后点击“添加设备”。")
+                    } actions: {
+                        Button("添加设备") { adding = true }
+                    }
                 }
             }
             .navigationTitle("设备")
             .navigationSubtitle(summary)
-            .toolbar { RefreshToolbarItem() }
+            .toolbar {
+                ToolbarItem {
+                    Button {
+                        adding = true
+                    } label: {
+                        Label("添加设备", systemImage: "plus")
+                    }
+                    .keyboardShortcut("n")
+                    .help("添加设备")
+                }
+                RefreshToolbarItem()
+            }
+            .sheet(isPresented: $adding) {
+                AddDeviceView { id in path = [id] }
+            }
             .navigationDestination(for: Device.ID.self) { id in
                 if let device = model.device(id: id) {
                     DeviceDetailView(device: device)

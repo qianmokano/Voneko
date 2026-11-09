@@ -439,6 +439,16 @@
       }
     },
     "SIM PIN": {},
+    "SIM PIN（可选）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SIM PIN (optional)"
+          }
+        }
+      }
+    },
     "SIM 卡": {
       "localizations": {
         "en": {
@@ -1528,6 +1538,16 @@
         }
       }
     },
+    "另有 %lld 台已添加的设备未列出。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld already added device(s) not shown."
+          }
+        }
+      }
+    },
     "只从 VoCat 中移除此设备及其配置，不会改动硬件。重新扫描时会再次发现它。": {
       "localizations": {
         "en": {
@@ -2188,6 +2208,36 @@
         }
       }
     },
+    "已发现的硬件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discovered Hardware"
+          }
+        }
+      }
+    },
+    "已发现该模组，但没有找到 AT 端口。请检查模组的 USB 组态后重新扫描。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The modem was found, but it has no AT port. Check the modem's USB composition and scan again."
+          }
+        }
+      }
+    },
+    "已发现读卡器，但系统的智能卡服务不可用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reader was found, but the system smart card service is unavailable."
+          }
+        }
+      }
+    },
     "已发送": {
       "localizations": {
         "en": {
@@ -2310,6 +2360,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paused · %lld waiting"
+          }
+        }
+      }
+    },
+    "已有设备使用这个 ID，请换一个。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another device already uses this ID. Choose a different one."
           }
         }
       }
@@ -2874,12 +2934,12 @@
         }
       }
     },
-    "插入模组后会自动出现在这里。": {
+    "插入模组后点击“添加设备”。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modems appear here automatically when plugged in."
+            "value": "Plug in a modem, then click Add Device."
           }
         }
       }
@@ -3072,6 +3132,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This message couldn't be decoded"
+          }
+        }
+      }
+    },
+    "无法读取该设备的 IMEI，请重新插拔模组后再试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read this device's IMEI. Unplug the modem, plug it back in, and try again."
           }
         }
       }
@@ -3848,6 +3918,16 @@
         }
       }
     },
+    "没有未添加的设备。插入新的模组后点击“重新扫描”。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No new devices. Plug in a modem, then click Scan Again."
+          }
+        }
+      }
+    },
     "没有短信": {
       "localizations": {
         "en": {
@@ -3988,12 +4068,32 @@
         }
       }
     },
+    "添加后模组先进入飞行模式，并通过 VoWiFi 接入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once added, the modem starts in airplane mode and connects over VoWiFi."
+          }
+        }
+      }
+    },
     "添加国家规则": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Add Country Rule"
+          }
+        }
+      }
+    },
+    "添加设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Device"
           }
         }
       }
@@ -4848,6 +4948,36 @@
         }
       }
     },
+    "设备 ID": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device ID"
+          }
+        }
+      }
+    },
+    "设备 ID 只能包含 1–64 个字母、数字、点、下划线或连字符。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The device ID must be 1–64 letters, digits, dots, underscores, or hyphens."
+          }
+        }
+      }
+    },
+    "设备信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Details"
+          }
+        }
+      }
+    },
     "设备已断开": {
       "localizations": {
         "en": {
@@ -4858,12 +4988,32 @@
         }
       }
     },
+    "设备数量已达上限（%lld 台）。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device limit reached (%lld)."
+          }
+        }
+      }
+    },
     "设备类型": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Device type"
+          }
+        }
+      }
+    },
+    "设备识别尚未完成，请稍后重新扫描。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The device is still being identified. Scan again shortly."
           }
         }
       }
@@ -5104,6 +5254,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No upstream proxies yet."
+          }
+        }
+      }
+    },
+    "还没有设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Devices Yet"
+          }
+        }
+      }
+    },
+    "这个设备已断开，请重新扫描。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device was disconnected. Scan again."
           }
         }
       }
@@ -5370,6 +5540,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Takes effect after VoCat relaunches."
+          }
+        }
+      }
+    },
+    "重新扫描": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan Again"
           }
         }
       }
