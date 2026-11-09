@@ -1183,6 +1183,7 @@ func (s *Server) StartSMSSyncLoop(ctx context.Context, interval time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			s.backfillDeviceIMEIs(ctx)
 			s.syncModemSMS(ctx, "")
 		case <-arrivals:
 			// One arriving during the scan stays buffered for another pass.
