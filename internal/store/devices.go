@@ -670,3 +670,22 @@ func nullBoolPointer(value sql.NullInt64) *bool {
 	result := value.Int64 != 0
 	return &result
 }
+
+// RecordDeviceIMEI stores the modem IMEI on a configured device that has none
+// yet. Devices created before the modem was first read have no IMEI, and
+// without it they can only be matched by USB position, so moving the modem
+// to another port leaves the device "missing". It never overwrites an IMEI.
+func (s *Store) RecordDeviceIMEI(ctx context.Context, id, imei string) (bool, error) {
+	imei = strings.TrimSpace(imei)
+	if imei == "" {
+		return false, nil
+	}
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE devices SET modem_imei = ?, updated_at = ? WHERE id = ? AND modem_imei = ''`,
+		imei, time.Now().UTC().Unix(), id)
+	if err != nil {
+		return false, fmt.Errorf("record IMEI for device %q: %w", id, err)
+	}
+	affected, err := result.RowsAffected()
+	return affected > 0, err
+}
