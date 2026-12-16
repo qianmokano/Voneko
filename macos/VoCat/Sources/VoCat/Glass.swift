@@ -26,8 +26,8 @@ extension View {
     }
 
     /// Content card: grouped background with a hairline edge.
-    func vocatCard(cornerRadius: CGFloat = 14) -> some View {
-        padding(16)
+    func vocatCard(cornerRadius: CGFloat = 14, padding inset: CGFloat = 16) -> some View {
+        padding(inset)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)

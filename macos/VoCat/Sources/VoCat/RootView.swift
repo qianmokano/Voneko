@@ -51,10 +51,15 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
     @State private var selection: SidebarRoute? = .item(.overview)
+    /// The detail column's one navigation stack. Pages push onto it; it is
+    /// cleared when the page changes. (One NavigationStack per page, with
+    /// different path types, crashes SwiftUI when switching pages while one
+    /// is pushed: AnyNavigationPath comparisonTypeMismatch.)
+    @State private var path = NavigationPath()
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
+            List(selection: Binding(get: { selection }, set: { select($0) })) {
                 ForEach(SidebarItem.sections, id: \.1) { title, items in
                     Section(title) {
                         ForEach(items) { item in
@@ -76,11 +81,29 @@ struct RootView: View {
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } detail: {
-            detailContent
+            NavigationStack(path: $path) {
+                detailContent
+            }
         }
         .onChange(of: model.openSMSContact, initial: true) {
-            if model.openSMSContact != nil { selection = .item(.sms) }
+            if model.openSMSContact != nil { select(.item(.sms)) }
         }
+        .onChange(of: model.composeSMS, initial: true) {
+            if model.composeSMS { select(.item(.sms)) }
+        }
+        .onChange(of: model.openSection, initial: true) {
+            guard let section = model.openSection else { return }
+            select(.item(section))
+            model.openSection = nil
+        }
+    }
+
+    /// Switches page and pops whatever the previous page had pushed. The new
+    /// page may push straight away (e.g. to show a requested device).
+    private func select(_ route: SidebarRoute?) {
+        guard route != selection else { return }
+        selection = route
+        path = NavigationPath()
     }
 
     @ViewBuilder
@@ -109,9 +132,9 @@ struct RootView: View {
     private func detail(for item: SidebarItem) -> some View {
         switch item {
         case .overview: OverviewView()
-        case .devices: DevicesView()
-        case .sms: SMSView()
-        case .automaticTasks: AutomaticTasksView()
+        case .devices: DevicesView(path: $path)
+        case .sms: SMSView(path: $path)
+        case .automaticTasks: AutomaticTasksView(path: $path)
         case .proxy: ProxyView()
         case .exportProxy: ExportProxyView()
         case .logs: LogsView()

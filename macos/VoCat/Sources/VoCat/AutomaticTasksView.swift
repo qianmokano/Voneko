@@ -58,66 +58,64 @@ struct AutomaticTasksView: View {
     @State private var runs: [AutomaticTaskRun] = []
     @State private var error: String?
     @State private var editing: AutomaticTask?
-    @State private var path: [Int64] = []
+    @Binding var path: NavigationPath
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                if let error {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+        List {
+            if let error {
+                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            }
+            ForEach(tasks) { task in
+                NavigationLink(value: task.id) {
+                    TaskRow(task: task, device: model.device(id: task.deviceId))
                 }
-                ForEach(tasks) { task in
-                    NavigationLink(value: task.id) {
-                        TaskRow(task: task, device: model.device(id: task.deviceId))
-                    }
-                    .contextMenu {
-                        Button("立即运行") { Task { await run(task) } }
-                        Button("编辑…") { editing = task }
-                        Divider()
-                        Button("删除", role: .destructive) { Task { await delete(task) } }
-                    }
+                .contextMenu {
+                    Button("立即运行") { Task { await run(task) } }
+                    Button("编辑…") { editing = task }
+                    Divider()
+                    Button("删除", role: .destructive) { Task { await delete(task) } }
                 }
             }
-            .overlay {
-                if tasks.isEmpty && error == nil {
-                    ContentUnavailableView {
-                        Label("没有自动任务", systemImage: "clock.arrow.2.circlepath")
-                    } description: {
-                        Text("按周期切换到指定 eSIM 配置并发送短信、拨打电话或注册网络，用来保持号码有效。")
-                    } actions: {
-                        Button("新建任务") { editing = newTask() }
-                            .vocatButton(prominent: true)
+        }
+        .overlay {
+            if tasks.isEmpty && error == nil {
+                ContentUnavailableView {
+                    Label("没有自动任务", systemImage: "clock.arrow.2.circlepath")
+                } description: {
+                    Text("按周期切换到指定 eSIM 配置并发送短信、拨打电话或注册网络，用来保持号码有效。")
+                } actions: {
+                    Button("新建任务") { editing = newTask() }
+                        .vocatButton(prominent: true)
+                }
+            }
+        }
+        .navigationTitle("自动任务")
+        .navigationSubtitle(tasks.isEmpty ? "" : String(localized: "\(tasks.filter(\.enabled).count) 个已启用"))
+        .navigationDestination(for: Int64.self) { id in
+            if let task = tasks.first(where: { $0.id == id }) {
+                TaskDetailView(
+                    task: task,
+                    runs: runs.filter { $0.taskId == id },
+                    onEdit: { editing = task },
+                    onRun: { await run(task) },
+                    onDelete: {
+                        await delete(task)
+                        path = NavigationPath()
                     }
-                }
+                )
             }
-            .navigationTitle("自动任务")
-            .navigationSubtitle(tasks.isEmpty ? "" : String(localized: "\(tasks.filter(\.enabled).count) 个已启用"))
-            .navigationDestination(for: Int64.self) { id in
-                if let task = tasks.first(where: { $0.id == id }) {
-                    TaskDetailView(
-                        task: task,
-                        runs: runs.filter { $0.taskId == id },
-                        onEdit: { editing = task },
-                        onRun: { await run(task) },
-                        onDelete: {
-                            await delete(task)
-                            path = []
-                        }
-                    )
+        }
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    editing = newTask()
+                } label: {
+                    Label("新建任务", systemImage: "plus")
                 }
+                .keyboardShortcut("n")
+                .disabled(model.devices.isEmpty)
             }
-            .toolbar {
-                ToolbarItem {
-                    Button {
-                        editing = newTask()
-                    } label: {
-                        Label("新建任务", systemImage: "plus")
-                    }
-                    .keyboardShortcut("n")
-                    .disabled(model.devices.isEmpty)
-                }
-                RefreshToolbarItem()
-            }
+            RefreshToolbarItem()
         }
         .sheet(item: $editing) { task in
             TaskEditor(task: task) { saved in

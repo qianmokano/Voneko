@@ -1,43 +1,95 @@
 import SwiftUI
 import VoCatKit
 
-/// Links at the bottom of the device detail.
-struct DeviceToolsSection: View {
-    let device: Device
+/// Shortcuts to the per-device tools, shown under the device header.
+struct DeviceToolGrid: View {
+    let open: (DeviceTool) -> Void
 
     var body: some View {
-        Section("工具") {
-            NavigationLink {
-                DeviceConfigView(device: device)
-            } label: {
-                Label("设备配置", systemImage: "slider.horizontal.3")
-            }
-            NavigationLink {
-                RadioView(device: device)
-            } label: {
-                Label("网络与运营商", systemImage: "antenna.radiowaves.left.and.right")
-            }
-            NavigationLink {
-                CardSettingsView(device: device)
-            } label: {
-                Label("SIM 卡设置", systemImage: "simcard")
-            }
-            NavigationLink {
-                E911View(device: device)
-            } label: {
-                Label("E911 紧急地址", systemImage: "staroflife")
-            }
-            NavigationLink {
-                ATConsoleView(device: device)
-            } label: {
-                Label("AT 控制台", systemImage: "terminal")
-            }
-            NavigationLink {
-                USSDView(device: device)
-            } label: {
-                Label("USSD", systemImage: "number.square")
+        // Buttons, not NavigationLinks: inside a grouped Form every link would
+        // get its own row chevron.
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+            ForEach(DeviceTool.allCases) { tool in
+                Button {
+                    open(tool)
+                } label: {
+                    ToolTile(tool: tool)
+                }
+                .buttonStyle(.plain)
             }
         }
+        .padding(.vertical, 2)
+    }
+}
+
+enum DeviceTool: CaseIterable, Identifiable, Hashable {
+    case configuration, radio, card, e911, at, ussd
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .configuration: "设备配置"
+        case .radio: "网络与运营商"
+        case .card: "SIM 卡设置"
+        case .e911: "E911 紧急地址"
+        case .at: "AT 控制台"
+        case .ussd: "USSD"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .configuration: "slider.horizontal.3"
+        case .radio: "antenna.radiowaves.left.and.right"
+        case .card: "simcard"
+        case .e911: "staroflife.fill"
+        case .at: "terminal"
+        case .ussd: "number"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .configuration: .gray
+        case .radio: .green
+        case .card: .orange
+        case .e911: .red
+        case .at: Color(white: 0.3)
+        case .ussd: .purple
+        }
+    }
+
+    @MainActor @ViewBuilder
+    func destination(_ device: Device) -> some View {
+        switch self {
+        case .configuration: DeviceConfigView(device: device)
+        case .radio: RadioView(device: device)
+        case .card: CardSettingsView(device: device)
+        case .e911: E911View(device: device)
+        case .at: ATConsoleView(device: device)
+        case .ussd: USSDView(device: device)
+        }
+    }
+}
+
+private struct ToolTile: View {
+    let tool: DeviceTool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            IconTile(systemImage: tool.systemImage, color: tool.color, size: 30)
+            Text(tool.title)
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 4)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Rectangle())
+        .modifier(HoverHighlight(cornerRadius: 10))
     }
 }
 
