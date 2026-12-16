@@ -22,6 +22,26 @@
         }
       }
     },
+    "%@ · VoWiFi %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · VoWiFi %2$@"
+          }
+        }
+      }
+    },
+    "%@：%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@：%2$@"
+          }
+        }
+      }
+    },
     "%lld dBm": {},
     "%lld ms": {},
     "%lld 个已启用": {
@@ -122,6 +142,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld unread"
+          }
+        }
+      }
+    },
+    "%lld 条未读短信": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld unread message"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld unread messages"
+                }
+              }
+            }
           }
         }
       }
@@ -636,12 +678,32 @@
         }
       }
     },
+    "VoWiFi 就绪": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VoWiFi ready"
+          }
+        }
+      }
+    },
     "VoWiFi 就绪 %lld": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "VoWiFi ready %lld"
+          }
+        }
+      }
+    },
+    "VoWiFi 开启时保持开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays on while VoWiFi is on"
           }
         }
       }
@@ -666,12 +728,12 @@
         }
       }
     },
-    "VoWiFi 未启用。可在工具栏中打开。": {
+    "VoWiFi 未启用。打开上方的 VoWiFi 开关后，经 Wi-Fi 收发短信。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "VoWiFi is off. Turn it on in the toolbar."
+            "value": "VoWiFi is off. Turn on the VoWiFi switch above to send and receive SMS over Wi-Fi."
           }
         }
       }
@@ -848,16 +910,6 @@
         }
       }
     },
-    "主机": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Host"
-          }
-        }
-      }
-    },
     "主页": {
       "localizations": {
         "en": {
@@ -884,6 +936,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This Mac only (127.0.0.1)"
+          }
+        }
+      }
+    },
+    "今天 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today %@"
           }
         }
       }
@@ -1118,6 +1180,46 @@
         }
       }
     },
+    "信号一般": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fair signal"
+          }
+        }
+      }
+    },
+    "信号弱": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weak signal"
+          }
+        }
+      }
+    },
+    "信号极好": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excellent signal"
+          }
+        }
+      }
+    },
+    "信号良好": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Good signal"
+          }
+        }
+      }
+    },
     "信息": {
       "localizations": {
         "en": {
@@ -1214,6 +1316,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disable “%@”?"
+          }
+        }
+      }
+    },
+    "全部设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Devices"
           }
         }
       }
@@ -1408,6 +1520,16 @@
         }
       }
     },
+    "前往设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Devices"
+          }
+        }
+      }
+    },
     "前置代理": {
       "localizations": {
         "en": {
@@ -1474,6 +1596,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "From"
+          }
+        }
+      }
+    },
+    "发短信": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send SMS"
           }
         }
       }
@@ -2038,6 +2170,16 @@
         }
       }
     },
+    "射频已关闭": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radio off"
+          }
+        }
+      }
+    },
     "射频已关闭（VoWiFi 模式），没有蜂窝信号。": {
       "localizations": {
         "en": {
@@ -2054,6 +2196,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The radio is off (airplane or VoWiFi mode), so network scans and cell information are unavailable."
+          }
+        }
+      }
+    },
+    "射频已关闭（飞行模式）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Radio off (airplane mode)"
           }
         }
       }
@@ -2114,16 +2266,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "State"
-          }
-        }
-      }
-    },
-    "工具": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tools"
           }
         }
       }
@@ -2934,6 +3076,16 @@
         }
       }
     },
+    "插入模组后到“设备”页添加。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plug in a modem, then add it on the Devices page."
+          }
+        }
+      }
+    },
     "插入模组后点击“添加设备”。": {
       "localizations": {
         "en": {
@@ -3014,6 +3166,16 @@
         }
       }
     },
+    "数据已连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data connected"
+          }
+        }
+      }
+    },
     "数据连接": {
       "localizations": {
         "en": {
@@ -3090,6 +3252,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "None"
+          }
+        }
+      }
+    },
+    "无信号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No signal"
           }
         }
       }
@@ -3192,6 +3364,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time zone"
+          }
+        }
+      }
+    },
+    "昨天 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yesterday %@"
           }
         }
       }
@@ -3436,6 +3618,16 @@
         }
       }
     },
+    "未读短信": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unread SMS"
+          }
+        }
+      }
+    },
     "未运行": {
       "localizations": {
         "en": {
@@ -3648,6 +3840,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The modem is reloading the SIM. Don't unplug the device."
+          }
+        }
+      }
+    },
+    "模组没有响应。检查 USB 连接，或打开详情查看原因。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The modem isn't responding. Check the USB connection, or open Details to see why."
           }
         }
       }
@@ -4178,6 +4380,16 @@
         }
       }
     },
+    "用此设备发短信": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send an SMS from this device"
+          }
+        }
+      }
+    },
     "电路域 (CS)": {
       "localizations": {
         "en": {
@@ -4464,6 +4676,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "via IMS"
+          }
+        }
+      }
+    },
+    "经 Wi-Fi 收发短信": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS over Wi-Fi"
           }
         }
       }
@@ -4808,6 +5030,26 @@
         }
       }
     },
+    "蜂窝射频已关闭": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellular radio off"
+          }
+        }
+      }
+    },
+    "蜂窝射频已打开": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellular radio on"
+          }
+        }
+      }
+    },
     "蜂窝已注册": {
       "localizations": {
         "en": {
@@ -4824,6 +5066,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cellular Data APN"
+          }
+        }
+      }
+    },
+    "蜂窝数据已连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellular data connected"
+          }
+        }
+      }
+    },
+    "蜂窝数据未连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cellular data not connected"
           }
         }
       }
@@ -4978,6 +5240,16 @@
         }
       }
     },
+    "设备在线": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devices online"
+          }
+        }
+      }
+    },
     "设备已断开": {
       "localizations": {
         "en": {
@@ -5044,6 +5316,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Settings"
+          }
+        }
+      }
+    },
+    "详情": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
           }
         }
       }
@@ -5278,6 +5560,16 @@
         }
       }
     },
+    "这台 Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac"
+          }
+        }
+      }
+    },
     "连接": {
       "localizations": {
         "en": {
@@ -5348,12 +5640,12 @@
         }
       }
     },
-    "退出": {
+    "退出 VoCat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quit"
+            "value": "Quit VoCat"
           }
         }
       }

@@ -26,7 +26,6 @@ final class AppModel {
     private(set) var connection: ConnectionState = .connecting
     private(set) var devices: [Device] = []
     private(set) var deviceLimit: Int?
-    private(set) var dashboardDevices: [DashboardDevice] = []
     private(set) var host: DashboardHost?
     private(set) var system: SystemInfo?
     private(set) var cpuHistory: [Sample] = []
@@ -40,6 +39,12 @@ final class AppModel {
     var lastActionError: String?
     /// A conversation to show, set when the user clicks an SMS notification.
     var openSMSContact: String?
+    /// A sidebar page to switch to, set from the overview and the menu bar.
+    var openSection: SidebarItem?
+    /// A device whose detail to show; the devices page picks it up.
+    var openDevice: Device.ID?
+    /// Ask the SMS page to open its compose sheet.
+    var composeSMS = false
     /// Opens the main window; set by a view that has openWindow.
     var openMainWindow: (() -> Void)?
 
@@ -70,14 +75,6 @@ final class AppModel {
             deviceLimit = response.deviceLimit
             connection = .online
             if system == nil { system = try? await client.systemInfo() }
-        } catch {
-            record(error)
-        }
-    }
-
-    func refreshDashboard() async {
-        do {
-            dashboardDevices = try await client.dashboardDevices()
         } catch {
             record(error)
         }
