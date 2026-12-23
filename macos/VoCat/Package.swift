@@ -26,5 +26,6 @@ let package = Package(
             ]
         ),
         .testTarget(name: "VoCatKitTests", dependencies: ["VoCatKit"]),
+        .testTarget(name: "VoCatTests", dependencies: ["VoCat", "VoCatKit"]),
     ]
 )

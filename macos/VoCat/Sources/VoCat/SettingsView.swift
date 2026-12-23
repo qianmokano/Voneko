@@ -40,12 +40,15 @@ enum SettingsTab: CaseIterable, Identifiable {
 
 /// The Settings window (⌘,), with the system's toolbar tabs.
 struct SettingsView: View {
+    @State private var drafts = SettingsDrafts()
+
     var body: some View {
         TabView {
             ForEach(SettingsTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage) { tab.content }
             }
         }
+        .environment(drafts)
         .frame(minWidth: 560, minHeight: 440)
     }
 }
@@ -54,6 +57,7 @@ struct SettingsView: View {
 /// column draws its tabs over the toolbar edge, so this page has its own.
 struct SettingsPage: View {
     @State private var tab = SettingsTab.general
+    @State private var drafts = SettingsDrafts()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -65,6 +69,7 @@ struct SettingsPage: View {
             .padding(.vertical, 12)
             tab.content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .environment(drafts)
         .navigationTitle("设置")
     }
 
@@ -74,6 +79,19 @@ struct SettingsPage: View {
         }
         .labelsHidden()
     }
+}
+
+/// Edits of every settings tab. Owned above the tabs, because a tab's own
+/// state does not survive switching to another one.
+@MainActor
+@Observable
+final class SettingsDrafts {
+    let preferences = SettingsDraft<UIPreferences>()
+    let logging = SettingsDraft<LoggingSettings>()
+    let sms = SettingsDraft<SMSSettings>()
+    let vowifi = SettingsDraft<VoWiFiSettings>()
+    /// By channel ID; only channels the user has touched.
+    var channels: [String: ChannelDraft] = [:]
 }
 
 /// Load → edit → save state shared by the simple settings forms.
@@ -91,11 +109,17 @@ final class SettingsDraft<Value: Equatable & Sendable> {
     func revert() {
         value = saved
         error = nil
+        notice = nil
     }
 
+    /// Runs each time the form appears; unsaved edits are kept.
     func load(_ fetch: () async throws -> Value) async {
+        guard !dirty, !saving else { return }
+        notice = nil
         do {
             let fetched = try await fetch()
+            // The user may have started editing or saving meanwhile.
+            guard !dirty, !saving else { return }
             value = fetched
             saved = fetched
             error = nil
@@ -168,10 +192,11 @@ struct LoadingRow: View {
 
 struct GeneralSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var preferences = SettingsDraft<UIPreferences>()
-    @State private var logging = SettingsDraft<LoggingSettings>()
+    @Environment(SettingsDrafts.self) private var drafts
 
     var body: some View {
+        @Bindable var preferences = drafts.preferences
+        @Bindable var logging = drafts.logging
         Form {
             AppLanguageSection()
             Section {
@@ -242,10 +267,11 @@ struct GeneralSettingsView: View {
 
 struct MessagingSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var sms = SettingsDraft<SMSSettings>()
-    @State private var vowifi = SettingsDraft<VoWiFiSettings>()
+    @Environment(SettingsDrafts.self) private var drafts
 
     var body: some View {
+        @Bindable var sms = drafts.sms
+        @Bindable var vowifi = drafts.vowifi
         Form {
             Section {
                 if let binding = Binding($sms.value) {
