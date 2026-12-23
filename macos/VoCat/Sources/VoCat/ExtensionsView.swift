@@ -34,7 +34,7 @@ struct ExtensionsView: View {
                 }
                 .disabled(!model.pluginsAvailable || busy)
             }
-            RefreshToolbarItem()
+            RefreshToolbarItem { await model.refreshPlugins() }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip]) { result in
             Task { await install(file: result) }
@@ -59,14 +59,10 @@ struct ExtensionsView: View {
 
     private var list: some View {
         Form {
-            if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
-            } else if let notice {
-                Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary) }
-            }
+            MessageSection(error: $error, notice: $notice)
             if model.plugins.isEmpty {
                 Section {
-                    Text("没有安装插件。").foregroundStyle(.secondary)
+                    EmptyRow(title: "没有安装插件。", systemImage: "puzzlepiece.extension")
                 }
             }
             ForEach(model.plugins) { plugin in
@@ -92,7 +88,7 @@ struct ExtensionsView: View {
             try await action()
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
             notice = nil
         }
         await model.refreshPlugins()
@@ -128,6 +124,19 @@ private struct PluginSection: View {
 
     var body: some View {
         Section {
+            ItemRow(
+                title: plugin.name,
+                subtitle: plugin.version,
+                systemImage: "puzzlepiece.extension.fill",
+                color: .purple,
+                active: plugin.enabled
+            ) {
+                RowMenu { Button("卸载…", role: .destructive, action: uninstall) }
+                Toggle("启用", isOn: Binding(get: { plugin.enabled }, set: { setEnabled($0) }))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
             if let description = plugin.description, !description.isEmpty {
                 Text(description).foregroundStyle(.secondary)
             }
@@ -150,34 +159,19 @@ private struct PluginSection: View {
             if plugin.backendAvailable == true {
                 LabeledContent("后台程序") {
                     if plugin.backendRunning == true {
-                        Label("运行中", systemImage: "circle.fill").foregroundStyle(.green)
+                        StatusChip(title: "运行中", status: .good)
                     } else {
-                        Text(plugin.enabled ? String(localized: "未运行") : String(localized: "已停用")).foregroundStyle(.secondary)
+                        StatusChip(title: plugin.enabled ? "未运行" : "已停用", status: plugin.enabled ? .warning : .neutral)
                     }
                 }
                 if let failure = plugin.backendError, !failure.isEmpty {
-                    Text(failure).font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                    Banner(message: failure)
                 }
             }
             if let sha = plugin.sha256, !sha.isEmpty {
                 LabeledContent("SHA-256") {
                     Text(sha.prefix(16) + "…").monospaced().textSelection(.enabled).help(sha)
                 }
-            }
-            HStack {
-                Spacer()
-                Button("卸载", role: .destructive, action: uninstall)
-                    .buttonStyle(.borderless)
-            }
-        } header: {
-            HStack {
-                Text(plugin.name).font(.headline)
-                Text(plugin.version).foregroundStyle(.secondary)
-                Spacer()
-                Toggle("启用", isOn: Binding(get: { plugin.enabled }, set: { setEnabled($0) }))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
             }
         }
     }
@@ -203,7 +197,7 @@ private struct InstallURLSheet: View {
                     Text("只支持公网 HTTPS 地址。插件安装后会立即启用，它的后台程序也会启动。").foregroundStyle(.secondary)
                 }
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                    Section { Banner(message: error) }
                 }
             }
             .formStyle(.grouped)
@@ -230,7 +224,7 @@ private struct InstallURLSheet: View {
             onInstalled(plugin)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }

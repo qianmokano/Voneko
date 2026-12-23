@@ -2,6 +2,7 @@
   "sourceLanguage": "zh-Hans",
   "strings": {
     "": {},
+    "%@": {},
     "%@ (%@)": {
       "localizations": {
         "zh-Hans": {
@@ -339,16 +340,6 @@
         }
       }
     },
-    "EARFCN %lld · PCI %lld": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "new",
-            "value": "EARFCN %1$lld · PCI %2$lld"
-          }
-        }
-      }
-    },
     "EID": {},
     "English": {},
     "HTTP": {},
@@ -646,6 +637,16 @@
         }
       }
     },
+    "VoCat 服务没有及时响应。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The VoCat service did not respond in time."
+          }
+        }
+      }
+    },
     "VoCat 服务还没有启用。启用后它会在登录时自动运行，关闭窗口后继续收发短信。": {
       "localizations": {
         "en": {
@@ -790,16 +791,6 @@
       }
     },
     "›": {},
-    "上次结果": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last result"
-          }
-        }
-      }
-    },
     "上次运行": {
       "localizations": {
         "en": {
@@ -816,6 +807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Limit %lld"
+          }
+        }
+      }
+    },
+    "下次 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next %@"
           }
         }
       }
@@ -1470,6 +1471,16 @@
         }
       }
     },
+    "删除…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete…"
+          }
+        }
+      }
+    },
     "删除与 %@ 的全部短信？": {
       "localizations": {
         "en": {
@@ -1586,6 +1597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uninstall “%@”?"
+          }
+        }
+      }
+    },
+    "卸载…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uninstall…"
           }
         }
       }
@@ -3096,6 +3117,16 @@
         }
       }
     },
+    "插回模组后此页面会自动恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This page recovers once the modem is plugged back in."
+          }
+        }
+      }
+    },
     "搜索": {
       "localizations": {
         "en": {
@@ -3448,6 +3479,16 @@
         }
       }
     },
+    "更多操作": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More actions"
+          }
+        }
+      }
+    },
     "更新地址": {
       "localizations": {
         "en": {
@@ -3474,6 +3515,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Max retries"
+          }
+        }
+      }
+    },
+    "有未保存的更改": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsaved changes"
           }
         }
       }
@@ -3820,6 +3871,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The modem will re-register. Data and calls will be briefly interrupted."
+          }
+        }
+      }
+    },
+    "模组未连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modem not connected"
+          }
+        }
+      }
+    },
+    "模组未连接，暂时不能发送。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The modem is not connected, so nothing can be sent."
           }
         }
       }
@@ -4640,16 +4711,6 @@
         }
       }
     },
-    "类型": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type"
-          }
-        }
-      }
-    },
     "系统": {
       "localizations": {
         "en": {
@@ -5130,6 +5191,16 @@
         }
       }
     },
+    "解绑": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbind"
+          }
+        }
+      }
+    },
     "解除": {
       "localizations": {
         "en": {
@@ -5266,6 +5337,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Device limit reached (%lld)."
+          }
+        }
+      }
+    },
+    "设备未连接。检查 USB 连接后重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The device is not connected. Check the USB connection and try again."
+          }
+        }
+      }
+    },
+    "设备离线，状态未知": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device offline, state unknown"
           }
         }
       }
@@ -5526,6 +5617,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Runs"
+          }
+        }
+      }
+    },
+    "还原": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert"
           }
         }
       }
@@ -5906,18 +6007,18 @@
         }
       }
     },
-    "锁定到 EARFCN %lld / PCI %lld？": {
+    "锁定到 EARFCN %@ / PCI %@？": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lock to EARFCN %1$lld / PCI %2$lld?"
+            "value": "Lock to EARFCN %@ / PCI %@?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "new",
-            "value": "锁定到 EARFCN %1$lld / PCI %2$lld？"
+            "value": "锁定到 EARFCN %1$@ / PCI %2$@？"
           }
         }
       }

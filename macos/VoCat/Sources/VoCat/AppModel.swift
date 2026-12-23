@@ -132,7 +132,7 @@ final class AppModel {
             lastActionError = nil
             await refreshDevices()
         } catch {
-            lastActionError = error.localizedDescription
+            lastActionError = error.userMessage
         }
     }
 
@@ -143,7 +143,7 @@ final class AppModel {
         } catch VoCatError.api(_, "vowifi_owns_airplane_mode", _) {
             lastActionError = String(localized: "VoWiFi 开启时飞行模式保持开启。请先关闭 VoWiFi。")
         } catch {
-            lastActionError = error.localizedDescription
+            lastActionError = error.userMessage
         }
         await refreshDevices()
     }
@@ -164,7 +164,7 @@ final class AppModel {
         case VoCatError.daemonUnavailable:
             connection = .daemonStopped
         default:
-            connection = .failed(error.localizedDescription)
+            connection = .failed(error.userMessage)
         }
     }
 }

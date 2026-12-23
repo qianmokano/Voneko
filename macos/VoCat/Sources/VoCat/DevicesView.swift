@@ -100,7 +100,9 @@ struct DeviceRow: View {
             } else if device.flightMode == true {
                 StatusChip(title: "飞行模式", status: .neutral, systemImage: "airplane")
             }
-            SignalLabel(dbm: device.modem?.currentSignalDbm).font(.caption).foregroundStyle(.secondary)
+            if let dbm = device.modem?.currentSignalDbm, !device.isMissing {
+                SignalLabel(dbm: dbm).font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding(.vertical, 6)
     }
@@ -125,29 +127,24 @@ struct DeviceDetailView: View {
 
     var body: some View {
         Form {
-            if let error = model.lastActionError {
-                Section {
-                    HStack(alignment: .firstTextBaseline) {
-                        Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                        Spacer()
-                        Button {
-                            model.lastActionError = nil
-                        } label: {
-                            Label("关闭", systemImage: "xmark")
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help("关闭")
-                    }
-                }
-            }
+            MessageSection(error: Bindable(model).lastActionError)
             Section { hero }
+            DeviceMissingSection(device: device)
             Section { DeviceToolGrid(open: openTool) }
-            Section("VoWiFi") { vowifi }
-            Section("蜂窝网络") { cellular }
-            Section("SIM") { sim }
-            ESIMSection(device: device)
-            Section("数据连接") { data }
+            if !device.isMissing || device.vowifiEnabled == true {
+                Section("VoWiFi") { vowifi }
+            }
+            // Unplugged, the modem has no readings: rows of dashes say nothing.
+            if !device.isMissing {
+                Section("蜂窝网络") { cellular }
+            }
+            if !device.isMissing || device.modem?.iccid?.isEmpty == false {
+                Section("SIM") { sim }
+            }
+            if !device.isMissing {
+                ESIMSection(device: device)
+                Section("数据连接") { data }
+            }
         }
         .formStyle(.grouped)
         .navigationTitle(device.name)
@@ -302,6 +299,7 @@ struct DeviceDetailView: View {
     }
 
     private var flightCaption: Text {
+        if !device.healthy { return Text("设备离线，状态未知") }
         if device.vowifiEnabled == true { return Text("VoWiFi 开启时保持开启") }
         return device.flightMode == true ? Text("蜂窝射频已关闭") : Text("蜂窝射频已打开")
     }
@@ -340,10 +338,7 @@ struct DeviceDetailView: View {
             LabeledValue(label: "连接方式", value: runtime.tunnel?.proxyMode)
             LabeledValue(label: "运营商配置", value: runtime.carrierProfile)
             if let error = runtime.lastError, !error.isEmpty {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.red)
-                    .textSelection(.enabled)
+                Banner(message: error)
             }
         } else {
             Text("VoWiFi 未启用。打开上方的 VoWiFi 开关后，经 Wi-Fi 收发短信。").foregroundStyle(.secondary)
@@ -369,7 +364,7 @@ struct DeviceDetailView: View {
         LabeledValue(label: "内网 IP", value: device.privateIp)
         LabeledValue(label: "公网 IP", value: device.publicIp)
         if let error = device.networkError, !error.isEmpty {
-            Text(error).font(.caption).foregroundStyle(.red)
+            Banner(message: error)
         }
     }
 
@@ -414,15 +409,21 @@ private struct HeroToggle: View {
 /// Toolbar refresh; on macOS 26 the system draws it as a glass button.
 struct RefreshToolbarItem: ToolbarContent {
     @Environment(AppModel.self) private var model
+    /// Reloads what the page itself fetched, besides the device list.
+    var reload: (() async -> Void)?
 
     var body: some ToolbarContent {
         ToolbarItem {
             Button {
-                Task { await model.refreshDevices() }
+                Task {
+                    await model.refreshDevices()
+                    await reload?()
+                }
             } label: {
                 Label("刷新", systemImage: "arrow.clockwise")
             }
             .keyboardShortcut("r")
+            .help("刷新")
         }
     }
 }

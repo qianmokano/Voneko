@@ -17,10 +17,19 @@ enum TaskKind: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
-        case .sms: "message"
-        case .call: "phone"
+        case .sms: "message.fill"
+        case .call: "phone.fill"
         case .cellularAttach: "antenna.radiowaves.left.and.right"
         case .publicIP: "globe"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .sms: .green
+        case .call: .blue
+        case .cellularAttach: .orange
+        case .publicIP: .teal
         }
     }
 
@@ -42,13 +51,17 @@ enum TaskRunStatus {
         }
     }
 
-    static func color(_ status: String?) -> Color {
+    static func status(_ status: String?) -> Status {
         switch status {
-        case "succeeded", "success": .green
-        case "failed": .red
-        case "running", "queued": .blue
-        default: .secondary
+        case "succeeded", "success": .good
+        case "failed": .bad
+        case "running", "queued": .warning
+        default: .neutral
         }
+    }
+
+    @MainActor static func chip(_ value: String?) -> StatusChip {
+        StatusChip(title: "\(title(value))", status: status(value))
     }
 }
 
@@ -58,12 +71,13 @@ struct AutomaticTasksView: View {
     @State private var runs: [AutomaticTaskRun] = []
     @State private var error: String?
     @State private var editing: AutomaticTask?
+    @State private var confirmDelete: AutomaticTask?
     @Binding var path: NavigationPath
 
     var body: some View {
         List {
             if let error {
-                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                Banner(message: error) { self.error = nil }
             }
             ForEach(tasks) { task in
                 NavigationLink(value: task.id) {
@@ -73,9 +87,17 @@ struct AutomaticTasksView: View {
                     Button("立即运行") { Task { await run(task) } }
                     Button("编辑…") { editing = task }
                     Divider()
-                    Button("删除", role: .destructive) { Task { await delete(task) } }
+                    Button("删除…", role: .destructive) { confirmDelete = task }
                 }
             }
+        }
+        .listStyle(.inset)
+        .confirmationDialog(
+            "删除“\(confirmDelete?.name ?? "")”？",
+            isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+            presenting: confirmDelete
+        ) { task in
+            Button("删除", role: .destructive) { Task { await delete(task) } }
         }
         .overlay {
             if tasks.isEmpty && error == nil {
@@ -115,7 +137,7 @@ struct AutomaticTasksView: View {
                 .keyboardShortcut("n")
                 .disabled(model.devices.isEmpty)
             }
-            RefreshToolbarItem()
+            RefreshToolbarItem { await reload() }
         }
         .sheet(item: $editing) { task in
             TaskEditor(task: task) { saved in
@@ -148,7 +170,7 @@ struct AutomaticTasksView: View {
             runs = try await model.client.automaticTaskRuns(limit: 100).runs ?? []
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -158,7 +180,7 @@ struct AutomaticTasksView: View {
             runs.insert(run, at: 0)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -168,7 +190,7 @@ struct AutomaticTasksView: View {
             tasks.removeAll { $0.id == task.id }
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }
@@ -188,30 +210,27 @@ private struct TaskRow: View {
     let device: Device?
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: task.kind?.systemImage ?? "questionmark")
-                .font(.title3)
-                .foregroundStyle(task.enabled ? Color.accentColor : .secondary)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(task.name).font(.headline)
-                Text([device?.name ?? task.deviceId, task.scheduleText].joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
+        ItemRow(
+            title: task.name,
+            subtitle: [device?.name ?? task.deviceId, task.scheduleText].joined(separator: " · "),
+            systemImage: task.kind?.systemImage ?? "questionmark",
+            color: task.kind?.color ?? .gray,
+            active: task.enabled
+        ) {
+            VStack(alignment: .trailing, spacing: 4) {
                 if !task.enabled {
-                    Text("已停用").foregroundStyle(.secondary)
-                } else if let next = task.nextRun {
-                    Text(next, format: .relative(presentation: .named))
+                    StatusChip(title: "已停用", status: .neutral)
+                } else {
+                    TaskRunStatus.chip(task.lastStatus)
+                    if let next = task.nextRun {
+                        Text("下次 \(Text(next, format: .relative(presentation: .named)))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                Text(TaskRunStatus.title(task.lastStatus))
-                    .font(.caption)
-                    .foregroundStyle(TaskRunStatus.color(task.lastStatus))
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
     }
 }
 
@@ -227,10 +246,33 @@ private struct TaskDetailView: View {
 
     var body: some View {
         Form {
-            Section("任务") {
-                LabeledContent("类型") {
-                    Label(task.kind?.title ?? LocalizedStringKey(task.taskType), systemImage: task.kind?.systemImage ?? "questionmark")
+            Section {
+                HStack(spacing: 14) {
+                    IconTile(
+                        systemImage: task.kind?.systemImage ?? "questionmark",
+                        color: task.enabled ? task.kind?.color ?? .gray : .gray,
+                        size: 44
+                    )
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(task.name).font(.title3.weight(.semibold)).lineLimit(1)
+                        Text(task.kind?.title ?? LocalizedStringKey(task.taskType)).font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 12)
+                    VStack(alignment: .trailing, spacing: 4) {
+                        TaskRunStatus.chip(task.lastStatus)
+                        if let next = task.nextRun, task.enabled {
+                            Text("下次 \(Text(next, format: .relative(presentation: .named)))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
+                .padding(.vertical, 4)
+                if let error = task.lastError, !error.isEmpty {
+                    Banner(message: error)
+                }
+            }
+            Section("任务") {
                 LabeledContent("设备", value: model.device(id: task.deviceId)?.name ?? task.deviceId)
                 MaskedIdentifier(label: "配置 ICCID", value: task.profileIccid)
                 LabeledContent("网络", value: task.environment == "vowifi" ? "VoWiFi" : String(localized: "蜂窝直连"))
@@ -253,19 +295,13 @@ private struct TaskDetailView: View {
                 if let last = task.lastRun {
                     LabeledContent("上次运行") { Text(last, format: .dateTime) }
                 }
-                LabeledContent("上次结果") {
-                    Text(TaskRunStatus.title(task.lastStatus)).foregroundStyle(TaskRunStatus.color(task.lastStatus))
-                }
-                if let error = task.lastError, !error.isEmpty {
-                    Text(error).font(.callout).foregroundStyle(.red).textSelection(.enabled)
-                }
                 LabeledContent("失败重试", value: String(localized: "\(task.retryCount) 次"))
                 LabeledContent("完成后切回原配置", value: task.revertProfile ? String(localized: "是") : String(localized: "否"))
                 LabeledContent("通知结果", value: task.notify ? String(localized: "是") : String(localized: "否"))
             }
             Section("运行记录") {
                 if runs.isEmpty {
-                    Text("暂无记录").foregroundStyle(.secondary)
+                    EmptyRow(title: "暂无记录", systemImage: "clock")
                 }
                 ForEach(runs) { run in
                     RunRow(run: run)
@@ -306,9 +342,9 @@ private struct RunRow: View {
     let run: AutomaticTaskRun
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(TaskRunStatus.title(run.status)).foregroundStyle(TaskRunStatus.color(run.status))
+                TaskRunStatus.chip(run.status)
                 if run.attempts > 1 {
                     Text("第 \(run.attempts) 次尝试").font(.caption).foregroundStyle(.secondary)
                 }
@@ -389,7 +425,7 @@ private struct TaskEditor: View {
                 }
                 if let error {
                     Section {
-                        Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        Banner(message: error)
                     }
                 }
             }
@@ -492,7 +528,7 @@ private struct TaskEditor: View {
             onSaved(try await model.client.saveAutomaticTask(request))
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }

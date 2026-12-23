@@ -19,16 +19,18 @@ struct DeviceConfigView: View {
 
     var body: some View {
         Form {
-            if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
-            } else if let notice {
-                Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary) }
-            }
+            DeviceMissingSection(device: device)
+            if original == nil { MessageSection(error: $error) }
             if let config = original {
                 Section {
                     TextField("名称", text: $name, prompt: Text(device.id))
                     LabeledContent("ID") { Text(device.id).monospaced().textSelection(.enabled) }
                     LabeledContent("设备类型", value: Self.typeName(config["device_type"]?.text))
+                }
+                if dirty || saving || error != nil || notice != nil {
+                    Section {
+                        SaveBar(dirty: dirty, saving: saving, error: error, notice: notice, revert: revert) { Task { await save() } }
+                    }
                 }
                 Section {
                     LabeledContent("运行模式", value: (config["device_backend"]?.text ?? "").uppercased())
@@ -50,15 +52,9 @@ struct DeviceConfigView: View {
                     }
                 }
                 Section {
-                    HStack {
-                        Button("删除设备…", role: .destructive) { confirmDelete = true }
-                            .buttonStyle(.borderless)
-                        Spacer()
-                        Button(saving ? "正在保存…" : "保存") { Task { await save() } }
-                            .vocatButton(prominent: true)
-                            .disabled(saving || !dirty)
-                            .keyboardShortcut("s")
-                    }
+                    Button("删除设备…", role: .destructive) { confirmDelete = true }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.red)
                 }
             } else if error == nil {
                 ProgressView().frame(maxWidth: .infinity)
@@ -82,6 +78,12 @@ struct DeviceConfigView: View {
         return name.trimmingCharacters(in: .whitespaces) != (original["name"]?.text ?? "") || !pin.isEmpty
     }
 
+    private func revert() {
+        name = original?["name"]?.text ?? ""
+        pin = ""
+        error = nil
+    }
+
     private func load() async {
         do {
             let config = try await model.client.deviceConfig(id: device.id)
@@ -90,7 +92,7 @@ struct DeviceConfigView: View {
             pin = ""
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -110,7 +112,7 @@ struct DeviceConfigView: View {
             notice = String(localized: "已保存")
             await model.refreshDevices()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -120,7 +122,7 @@ struct DeviceConfigView: View {
             await model.refreshDevices()
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 

@@ -127,7 +127,7 @@ struct BackgroundServicesView: View {
                 }
             }
             if let error = services.error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                Section { Banner(message: error) }
             }
             Section {
                 ForEach(BackgroundServices.Kind.allCases) { kind in
@@ -173,9 +173,14 @@ private struct ServiceRow: View {
     let disable: () -> Void
 
     var body: some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .top, spacing: 12) {
+            IconTile(
+                systemImage: kind == .agent ? "bolt.horizontal.fill" : "lock.shield.fill",
+                color: status == .enabled ? (kind == .agent ? .green : .blue) : .gray,
+                size: 30
+            )
             VStack(alignment: .leading, spacing: 3) {
-                Text(kind.titleResource)
+                Text(kind.titleResource).fontWeight(.medium)
                 Text(kind.detail).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()

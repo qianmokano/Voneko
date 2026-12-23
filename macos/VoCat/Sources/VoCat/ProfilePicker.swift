@@ -43,7 +43,7 @@ final class ProfileCatalog {
             }
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
         if found.isEmpty, let iccid = device.modem?.iccid, !iccid.isEmpty {
             found.append(ProfileChoice(iccid: iccid, aid: "", name: device.operatorName, active: true))

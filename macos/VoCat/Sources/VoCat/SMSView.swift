@@ -41,7 +41,7 @@ struct SMSView: View {
                 .keyboardShortcut("n")
                 .disabled(model.devices.isEmpty)
             }
-            RefreshToolbarItem()
+            RefreshToolbarItem { await model.refreshSMSContacts() }
         }
         .onChange(of: model.composeSMS, initial: true) {
             guard model.composeSMS else { return }
@@ -151,7 +151,7 @@ struct ThreadView: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     if let loadError {
-                        Label(loadError, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                        Banner(message: loadError)
                     }
                     ForEach(messages.indices, id: \.self) { index in
                         let message = messages[index]
@@ -257,7 +257,7 @@ struct ThreadView: View {
             loadError = nil
         } catch is CancellationError {
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.userMessage
         }
     }
 
@@ -273,7 +273,7 @@ struct ThreadView: View {
             await load()
             await model.refreshSMSContacts()
         } catch {
-            sendStatus = error.localizedDescription
+            sendStatus = error.userMessage
         }
     }
 
@@ -283,7 +283,7 @@ struct ThreadView: View {
             messages.removeAll { $0.id == message.id }
             await model.refreshSMSContacts()
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.userMessage
         }
     }
 
@@ -293,7 +293,7 @@ struct ThreadView: View {
             await model.refreshSMSContacts()
             dismiss()
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.userMessage
         }
     }
 
@@ -430,7 +430,7 @@ struct ComposeSheet: View {
                     Text(SMSLength.describe(text)).font(.caption).foregroundStyle(.secondary)
                 }
                 if let error {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    Banner(message: error)
                 }
             }
             .formStyle(.grouped)
@@ -473,7 +473,7 @@ struct ComposeSheet: View {
             dismiss()
             if let contact { onSent(contact) }
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }
