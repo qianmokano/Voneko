@@ -40,6 +40,8 @@ struct LogRow: Identifiable, Equatable {
     let entry: LogEntry
     let level: LogLevel
     let date: Date?
+    /// Start of the entry's day, for the day headers.
+    let day: Date?
     let detail: String
 
     init(id: Int, entry: LogEntry) {
@@ -47,7 +49,26 @@ struct LogRow: Identifiable, Equatable {
         self.entry = entry
         level = LogLevel(entry: entry.level)
         date = entry.date
+        day = date.map { Calendar.current.startOfDay(for: $0) }
         detail = entry.fields?.displayText ?? ""
+    }
+}
+
+/// A run of consecutive entries from the same day.
+struct LogDay: Identifiable {
+    /// The first row's ID.
+    let id: Int
+    let date: Date?
+    var rows: [LogRow]
+
+    static func group(_ rows: [LogRow]) -> [LogDay] {
+        rows.reduce(into: []) { days, row in
+            if let last = days.last, row.day == nil || row.day == last.date {
+                days[days.count - 1].rows.append(row)
+            } else {
+                days.append(LogDay(id: row.id, date: row.day, rows: [row]))
+            }
+        }
     }
 }
 
@@ -68,12 +89,25 @@ struct LogsView: View {
     static let maxRows = 2000
 
     var body: some View {
+        let visible = visible
         ScrollViewReader { proxy in
-            List(visible) { row in
-                LogLine(row: row).id(row.id)
+            List {
+                ForEach(LogDay.group(visible)) { day in
+                    Section {
+                        ForEach(day.rows) { row in
+                            LogLine(row: row)
+                                .id(row.id)
+                                .listRowSeparator(.hidden)
+                                .contextMenu { Button("拷贝") { copy(row) } }
+                        }
+                    } header: {
+                        if let date = day.date {
+                            Text(date, format: .dateTime.year().month().day().weekday())
+                        }
+                    }
+                }
             }
             .listStyle(.plain)
-            .font(.system(.callout, design: .monospaced))
             .onChange(of: rows.last?.id) { _, last in
                 if !paused, let last { proxy.scrollTo(last, anchor: .bottom) }
             }
@@ -128,6 +162,14 @@ struct LogsView: View {
         .task(id: minimum) { await follow() }
     }
 
+    private func copy(_ row: LogRow) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(
+            [row.entry.time, row.level.rawValue.uppercased(), row.entry.message, row.detail].filter { !$0.isEmpty }.joined(separator: " "),
+            forType: .string
+        )
+    }
+
     private var visible: [LogRow] {
         let query = search.trimmingCharacters(in: .whitespaces)
         return rows.filter { row in
@@ -168,7 +210,7 @@ struct LogsView: View {
             } catch is CancellationError {
                 return
             } catch {
-                streamError = error.localizedDescription
+                streamError = error.userMessage
             }
             live = false
             // The stream ended (daemon restart or network change): reconnect.
@@ -192,7 +234,7 @@ struct LogsView: View {
             rows = []
             pausedBuffer = []
         } catch {
-            streamError = error.localizedDescription
+            streamError = error.userMessage
         }
     }
 }
@@ -200,22 +242,39 @@ struct LogsView: View {
 struct LogLine: View {
     let row: LogRow
 
+    /// 24-hour regardless of locale, so the column has one width.
+    private static let time = Date.VerbatimFormatStyle(
+        format: "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits):\(second: .twoDigits)",
+        timeZone: .current,
+        calendar: .current
+    )
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(row.date.map { $0.formatted(.dateTime.hour().minute().second()) } ?? row.entry.time)
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(row.date?.formatted(Self.time) ?? row.entry.time)
+                .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(width: 60, alignment: .leading)
             Text(row.level.rawValue.uppercased())
-                .font(.system(.caption, design: .monospaced).weight(.semibold))
+                .font(.system(.caption2, design: .monospaced).weight(.semibold))
                 .foregroundStyle(row.level.color)
-                .frame(width: 44, alignment: .leading)
+                .frame(width: 46)
+                .padding(.vertical, 2)
+                .background(row.level.color.opacity(0.13), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.entry.message)
+                Text(row.entry.message).font(.callout)
                 if !row.detail.isEmpty {
-                    Text(row.detail).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).lineLimit(3)
+                    Text(row.detail)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                        .help(row.detail)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .textSelection(.enabled)
         }
-        .padding(.vertical, 1)
+        .padding(.vertical, 3)
     }
 }

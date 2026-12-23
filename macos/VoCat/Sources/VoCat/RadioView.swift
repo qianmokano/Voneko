@@ -19,89 +19,25 @@ struct RadioView: View {
 
     var body: some View {
         Form {
-            if radioOff {
+            if radioOff && !device.isMissing {
                 Section {
                     Label("射频已关闭（飞行模式或 VoWiFi 模式），扫描网络和小区信息不可用。", systemImage: "airplane")
                         .foregroundStyle(.secondary)
                 }
             }
-            if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
-            } else if let notice {
-                Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary) }
-            }
+            DeviceMissingSection(device: device)
+            MessageSection(error: $error, notice: $notice)
 
-            Section {
-                LabeledContent("选网方式", value: selection.map { $0.mode == "manual" ? String(localized: "手动") : String(localized: "自动") } ?? "—")
-                if let plmn = selection?.plmn, !plmn.isEmpty {
-                    LabeledContent("已选网络", value: plmn)
-                }
-                HStack {
-                    if busy != nil { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Button("重新注册") { pending = .reregister }
-                        .disabled(busy != nil || radioOff)
-                    if selection?.mode == "manual" {
-                        Button("恢复自动选网") { pending = .automatic }
-                            .disabled(busy != nil)
-                    }
-                    Button(scanning ? "正在扫描…" : "扫描网络") { scan() }
-                        .vocatButton(prominent: true)
-                        .disabled(scanning || busy != nil || radioOff)
-                }
-                if scanning {
-                    Text("扫描通常需要 1–3 分钟，期间模组会暂时离网。").font(.caption).foregroundStyle(.secondary)
-                }
-                ForEach(candidates) { candidate in
-                    CandidateRow(candidate: candidate) { rat in
-                        pending = .manual(candidate, rat: rat)
-                    }
-                    .disabled(busy != nil)
-                }
-            } header: {
-                Text("运营商")
-            } footer: {
-                Text("手动选网会锁定到所选网络，离开覆盖范围后不会自动切换。").foregroundStyle(.secondary)
-            }
-
-            Section {
-                LabeledContent("锁定") {
-                    if let target = lock?.target {
-                        Text("EARFCN \(target.earfcn) · PCI \(target.pci)").monospaced()
-                    } else {
-                        Text("未锁定").foregroundStyle(.secondary)
-                    }
-                }
-                if lock?.target != nil {
-                    HStack {
-                        Spacer()
-                        Button("解除锁定") { pending = .unlock }.disabled(busy != nil)
-                    }
-                }
-                ForEach(cells?.items ?? []) { cell in
-                    CellRow(cell: cell, locked: lock?.target == cell.target) {
-                        pending = .lock(cell.target)
-                    }
-                    .disabled(busy != nil)
-                }
-                if (cells?.items ?? []).isEmpty {
-                    Text(radioOff ? "射频关闭时没有小区信息。" : "没有读到小区。").foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("LTE 小区")
-            } footer: {
-                if cells?.neighborsStatus == "unsupported" {
-                    Text("此模组固件不报告邻区，只显示服务小区。").foregroundStyle(.secondary)
-                } else {
-                    Text("锁定后模组只驻留在该小区，信号变差也不会切换。").foregroundStyle(.secondary)
-                }
+            if !device.isMissing {
+                operatorSection
+                cellSection
             }
         }
         .formStyle(.grouped)
         .navigationTitle("网络与运营商")
         .navigationSubtitle(device.name)
-        .toolbar { RefreshToolbarItem() }
-        .task { await reload() }
+        .toolbar { RefreshToolbarItem { await reload() } }
+        .task(id: device.isMissing) { await reload() }
         .onDisappear { scanTask?.cancel() }
         .confirmationDialog(
             pending?.title ?? "",
@@ -114,16 +50,91 @@ struct RadioView: View {
         }
     }
 
+    private var operatorSection: some View {
+        Section {
+            LabeledContent("选网方式", value: selection.map { $0.mode == "manual" ? String(localized: "手动") : String(localized: "自动") } ?? "—")
+            if let plmn = selection?.plmn, !plmn.isEmpty {
+                LabeledContent("已选网络", value: plmn)
+            }
+            HStack {
+                if busy != nil { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("重新注册") { pending = .reregister }
+                    .disabled(busy != nil || radioOff || device.isMissing)
+                if selection?.mode == "manual" {
+                    Button("恢复自动选网") { pending = .automatic }
+                        .disabled(busy != nil)
+                }
+                Button(scanning ? "正在扫描…" : "扫描网络") { scan() }
+                    .vocatButton(prominent: true)
+                    .disabled(scanning || busy != nil || radioOff || device.isMissing)
+            }
+            if scanning {
+                Text("扫描通常需要 1–3 分钟，期间模组会暂时离网。").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(candidates) { candidate in
+                CandidateRow(candidate: candidate) { rat in
+                    pending = .manual(candidate, rat: rat)
+                }
+                .disabled(busy != nil)
+            }
+        } header: {
+            Text("运营商")
+        } footer: {
+            Text("手动选网会锁定到所选网络，离开覆盖范围后不会自动切换。").foregroundStyle(.secondary)
+        }
+    }
+
+    private var cellSection: some View {
+        Section {
+            LabeledContent("锁定") {
+                if let target = lock?.target {
+                    Text(verbatim: "EARFCN \(target.earfcn) · PCI \(target.pci)").monospaced()
+                } else {
+                    Text("未锁定").foregroundStyle(.secondary)
+                }
+            }
+            if lock?.target != nil {
+                HStack {
+                    Spacer()
+                    Button("解除锁定") { pending = .unlock }.disabled(busy != nil)
+                }
+            }
+            ForEach(cells?.items ?? []) { cell in
+                CellRow(cell: cell, locked: lock?.target == cell.target) {
+                    pending = .lock(cell.target)
+                }
+                .disabled(busy != nil)
+            }
+            if (cells?.items ?? []).isEmpty {
+                EmptyRow(title: radioOff ? "射频关闭时没有小区信息。" : "没有读到小区。", systemImage: "antenna.radiowaves.left.and.right.slash")
+            }
+        } header: {
+            Text("LTE 小区")
+        } footer: {
+            if cells?.neighborsStatus == "unsupported" {
+                Text("此模组固件不报告邻区，只显示服务小区。").foregroundStyle(.secondary)
+            } else {
+                Text("锁定后模组只驻留在该小区，信号变差也不会切换。").foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var radioOff: Bool { device.flightMode == true }
 
     private func reload() async {
+        // Unplugged: DeviceMissingSection says so; asking would only fail.
+        guard !device.isMissing else {
+            (selection, lock, cells, error) = (nil, nil, nil, nil)
+            return
+        }
         do {
             selection = try await model.client.operatorSelection(deviceID: device.id)
             lock = try? await model.client.cellLock(deviceID: device.id)
             cells = try? await model.client.cells(deviceID: device.id)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -151,7 +162,7 @@ struct RadioView: View {
                 }
             } catch is CancellationError {
             } catch {
-                self.error = error.localizedDescription
+                self.error = error.userMessage
             }
         }
     }
@@ -176,7 +187,7 @@ struct RadioView: View {
             notice = String(localized: "已完成")
             cells = try? await model.client.cells(deviceID: device.id)
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
             notice = nil
         }
     }
@@ -193,7 +204,7 @@ private enum PendingRadioChange {
         case .reregister: String(localized: "重新注册网络？")
         case .unlock: String(localized: "解除小区锁定？")
         case .manual(let candidate, _): String(localized: "切换到 \(candidate.displayName)？")
-        case .lock(let target): String(localized: "锁定到 EARFCN \(target.earfcn) / PCI \(target.pci)？")
+        case .lock(let target): String(localized: "锁定到 EARFCN \(String(target.earfcn)) / PCI \(String(target.pci))？")
         }
     }
 
@@ -222,19 +233,18 @@ private struct CandidateRow: View {
     let select: (String) -> Void
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(candidate.displayName)
-                Text([candidate.plmn, candidate.countryCode, candidate.rats?.joined(separator: "/")].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
+        ItemRow(
+            title: candidate.displayName,
+            subtitle: [candidate.plmn, candidate.countryCode, candidate.rats?.joined(separator: "/")].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+            systemImage: "antenna.radiowaves.left.and.right",
+            color: .green,
+            active: candidate.status != "forbidden"
+        ) {
             switch candidate.status {
             case "current":
-                Text("当前").foregroundStyle(.green)
+                StatusChip(title: "当前", status: .good)
             case "forbidden":
-                Text("禁止接入").foregroundStyle(.red)
+                StatusChip(title: "禁止接入", status: .bad)
             default:
                 EmptyView()
             }
@@ -263,9 +273,9 @@ private struct CellRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text("EARFCN \(cell.earfcn) · PCI \(cell.pci)").monospaced()
+                    Text(verbatim: "EARFCN \(cell.earfcn) · PCI \(cell.pci)").monospaced()
                     if cell.source == "serving" {
-                        Text("服务小区").font(.caption).foregroundStyle(.green)
+                        StatusChip(title: "服务小区", status: .good)
                     }
                 }
                 Text(metrics).font(.callout).foregroundStyle(.secondary)

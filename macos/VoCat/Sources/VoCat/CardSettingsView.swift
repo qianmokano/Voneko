@@ -30,13 +30,10 @@ struct CardSettingsView: View {
 
     var body: some View {
         Form {
-            if iccid == nil {
-                Section { Text("没有读到 SIM 卡。").foregroundStyle(.secondary) }
-            }
-            if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
-            } else if let notice {
-                Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary) }
+            DeviceMissingSection(device: device)
+            MessageSection(error: $error, notice: $notice)
+            if iccid == nil && !device.isMissing {
+                Section { EmptyRow(title: "没有读到 SIM 卡。", systemImage: "simcard") }
             }
             if let iccid {
                 simSection(iccid)
@@ -44,13 +41,13 @@ struct CardSettingsView: View {
                 pdpSection
                 mbnSection
             }
-            imsSection
+            if !device.isMissing { imsSection }
         }
         .formStyle(.grouped)
         .navigationTitle("SIM 卡设置")
         .navigationSubtitle(device.name)
-        .toolbar { RefreshToolbarItem() }
-        .task { await reload() }
+        .toolbar { RefreshToolbarItem { await reload() } }
+        .task(id: device.isMissing) { await reload() }
         .sheet(item: $editing) { item in
             APNEditor(item: item) { draft in
                 guard let iccid else { return }
@@ -61,7 +58,7 @@ struct CardSettingsView: View {
                     error = nil
                     notice = String(localized: "已保存")
                 } catch {
-                    self.error = error.localizedDescription
+                    self.error = error.userMessage
                 }
                 await reload()
             }
@@ -204,7 +201,7 @@ struct CardSettingsView: View {
                     Label("模组正在重启以应用设置…", systemImage: "arrow.clockwise").foregroundStyle(.orange)
                 }
             } else {
-                Text("此模组不支持查询蜂窝 IMS。").foregroundStyle(.secondary)
+                EmptyRow(title: "此模组不支持查询蜂窝 IMS。", systemImage: "phone.badge.waveform")
             }
         } header: {
             Text("蜂窝 IMS (VoLTE)")
@@ -246,7 +243,7 @@ struct CardSettingsView: View {
             ims = try? await model.client.cellularIMS(deviceID: device.id)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -259,7 +256,7 @@ struct CardSettingsView: View {
             error = nil
             notice = String(localized: "已保存")
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -273,7 +270,7 @@ struct CardSettingsView: View {
             try await model.client.deleteCardAPNProfile(iccid: iccid, id: profile.id)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
         await reload()
     }
@@ -286,7 +283,7 @@ struct CardSettingsView: View {
             error = nil
             notice = ims?.rebooting == true ? String(localized: "已应用，模组正在重启。") : String(localized: "已应用")
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }
@@ -322,18 +319,14 @@ private struct APNRow: View {
             }
             Spacer()
             if inUse {
-                Label("使用中", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon)
+                StatusChip(title: "使用中", status: .good)
             } else {
                 Button("使用", action: use)
             }
-            Menu {
+            RowMenu {
                 Button("编辑…", action: edit)
                 Button("删除", role: .destructive, action: delete)
-            } label: {
-                Image(systemName: "ellipsis.circle")
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
         }
     }
 

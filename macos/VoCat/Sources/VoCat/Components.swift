@@ -22,7 +22,7 @@ struct StatusChip: View {
     var body: some View {
         HStack(spacing: 5) {
             if let systemImage {
-                Image(systemName: systemImage).imageScale(.small)
+                Image(systemName: systemImage).imageScale(.small).foregroundStyle(status.color)
             } else {
                 Circle().fill(status.color).frame(width: 7, height: 7)
             }
@@ -31,7 +31,9 @@ struct StatusChip: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
         .foregroundStyle(status == .neutral ? .secondary : .primary)
-        .vocatGlass(cornerRadius: 20, tint: status == .neutral ? nil : status.color)
+        // Flat, not glass: chips sit on content cards (see Glass.swift).
+        .background(status == .neutral ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(status.color.opacity(0.16)), in: Capsule())
+        .fixedSize()
     }
 }
 
@@ -386,7 +388,7 @@ struct SummaryTile: View {
                         }
                     }
                     .monospacedDigit()
-                    Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
             }
@@ -430,5 +432,195 @@ struct ContactAvatar: View {
     private var color: Color {
         let hash = peer.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
         return Self.palette[hash % Self.palette.count]
+    }
+}
+
+// MARK: Messages
+
+extension Error {
+    /// Text to show the user: localized for the failures the app knows, the
+    /// daemon's own message otherwise.
+    var userMessage: String {
+        switch self as? VoCatError {
+        case .api(_, "physical_device_missing", _)?: String(localized: "设备未连接。检查 USB 连接后重试。")
+        case .daemonUnavailable?: String(localized: "VoCat 服务未运行")
+        case .timeout?: String(localized: "VoCat 服务没有及时响应。")
+        default: localizedDescription
+        }
+    }
+}
+
+/// An icon, a message and an optional close button. Only the icon carries the
+/// status color, so long messages stay readable.
+struct Banner: View {
+    let message: String
+    var status: Status = .bad
+    var dismiss: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: systemImage).foregroundStyle(status.color)
+            Text(message).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            if let dismiss {
+                Button(action: dismiss) { Label("关闭", systemImage: "xmark") }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("关闭")
+            }
+        }
+    }
+
+    private var systemImage: String {
+        switch status {
+        case .good: "checkmark.circle.fill"
+        case .warning, .bad: "exclamationmark.triangle.fill"
+        case .neutral: "info.circle.fill"
+        }
+    }
+}
+
+/// The error or, failing that, the notice at the top of a form page. Notices
+/// go away by themselves; errors stay until closed or resolved.
+struct MessageSection: View {
+    @Binding var error: String?
+    var notice: Binding<String?> = .constant(nil)
+
+    var body: some View {
+        if let message = error {
+            Section { Banner(message: message) { error = nil } }
+        } else if let message = notice.wrappedValue {
+            Section {
+                Banner(message: message, status: .good) { notice.wrappedValue = nil }
+                    .task(id: message) {
+                        try? await Task.sleep(for: .seconds(6))
+                        if !Task.isCancelled { notice.wrappedValue = nil }
+                    }
+            }
+        }
+    }
+}
+
+extension Device {
+    /// The modem is unplugged: nothing can be read from it or changed on it.
+    var isMissing: Bool { physicalPresent == false }
+}
+
+/// Explains, at the top of a device page, why its controls are unavailable.
+struct DeviceMissingSection: View {
+    let device: Device
+
+    var body: some View {
+        if device.isMissing {
+            Section {
+                HStack(spacing: 12) {
+                    IconTile(systemImage: "cable.connector", color: .orange, size: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("模组未连接").fontWeight(.medium)
+                        Text("插回模组后此页面会自动恢复。").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: Form rows
+
+/// Placeholder row for an empty list inside a form section.
+struct EmptyRow: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+    }
+}
+
+/// Icon tile, title and subtitle, then the row's own controls.
+struct ItemRow<Trailing: View>: View {
+    let title: String
+    let subtitle: String
+    let systemImage: String
+    var color: Color = .accentColor
+    /// Greys the icon for items that are switched off.
+    var active = true
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            IconTile(systemImage: systemImage, color: active ? color : .gray, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.medium).lineLimit(1)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.callout)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                }
+            }
+            Spacer(minLength: 12)
+            trailing
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// The "…" menu at the end of a row.
+struct RowMenu<Items: View>: View {
+    @ViewBuilder var items: Items
+
+    var body: some View {
+        Menu { items } label: { Label("更多操作", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("更多操作")
+    }
+}
+
+/// Section title with one action on the right.
+struct ActionHeader: View {
+    let title: LocalizedStringKey
+    let actionTitle: LocalizedStringKey
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Button(action: action) { Label(actionTitle, systemImage: "plus") }
+                .buttonStyle(.borderless)
+                .font(.callout)
+                .disabled(disabled)
+        }
+    }
+}
+
+/// A filled share of a whole; turns orange, then red, as it runs out.
+struct UsageBar: View {
+    let percent: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.fill.tertiary)
+                Capsule().fill(tint.gradient).frame(width: geometry.size.width * min(max(percent, 0), 100) / 100)
+            }
+        }
+        .frame(height: 6)
+        .animation(.default, value: percent)
+        .accessibilityHidden(true)
+    }
+
+    private var tint: Color {
+        if percent >= 95 { return .red }
+        return percent >= 85 ? .orange : color
     }
 }

@@ -93,6 +93,19 @@ private struct ToolTile: View {
     }
 }
 
+/// Above a console's input: why it is disabled while the modem is unplugged.
+private struct MissingDeviceNote: View {
+    let device: Device
+
+    var body: some View {
+        if device.isMissing {
+            Label("模组未连接，暂时不能发送。", systemImage: "cable.connector")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 // MARK: AT console
 
 private struct ATTranscriptEntry: Identifiable {
@@ -137,6 +150,7 @@ struct ATConsoleView: View {
                 }
             }
 
+            MissingDeviceNote(device: device)
             HStack(spacing: 8) {
                 TextField("AT 命令", text: $command, prompt: Text("AT+CSQ"))
                     .textFieldStyle(.plain)
@@ -146,13 +160,13 @@ struct ATConsoleView: View {
                     .onSubmit { run(command) }
                     .onKeyPress(.upArrow) { recall(-1) }
                     .onKeyPress(.downArrow) { recall(1) }
-                    .disabled(running)
+                    .disabled(running || device.isMissing)
                 if running {
                     ProgressView().controlSize(.small)
                 }
                 Button("发送") { run(command) }
                     .vocatButton(prominent: true)
-                    .disabled(running || command.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(running || device.isMissing || command.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(10)
             .vocatGlass(cornerRadius: 20)
@@ -201,7 +215,7 @@ struct ATConsoleView: View {
                 unsafeCommand = text
                 return
             } catch {
-                entry.error = error.localizedDescription
+                entry.error = error.userMessage
             }
             entries.append(entry)
         }
@@ -299,6 +313,7 @@ struct USSDView: View {
                 }
             }
 
+            MissingDeviceNote(device: device)
             HStack(spacing: 8) {
                 TextField(sessionID == nil ? "USSD 代码" : "回复", text: $input, prompt: Text(sessionID == nil ? "*100#" : "1"))
                     .textFieldStyle(.plain)
@@ -306,7 +321,7 @@ struct USSDView: View {
                     .autocorrectionDisabled()
                     .focused($focused)
                     .onSubmit(submit)
-                    .disabled(waiting)
+                    .disabled(waiting || device.isMissing)
                 if waiting {
                     ProgressView().controlSize(.small)
                 }
@@ -317,7 +332,7 @@ struct USSDView: View {
                 }
                 Button(sessionID == nil ? "拨打" : "回复", action: submit)
                     .vocatButton(prominent: true)
-                    .disabled(waiting || input.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(waiting || device.isMissing || input.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(10)
             .vocatGlass(cornerRadius: 20)
@@ -370,7 +385,7 @@ struct USSDView: View {
                 ))
                 sessionID = reply.awaitingInput ? reply.sessionId : nil
             } catch {
-                exchanges.append(USSDExchange(role: .failure, text: error.localizedDescription))
+                exchanges.append(USSDExchange(role: .failure, text: error.userMessage))
                 sessionID = nil
             }
         }
@@ -383,7 +398,7 @@ struct USSDView: View {
             try await model.client.cancelUSSD(deviceID: device.id, sessionID: id)
             exchanges.append(USSDExchange(role: .failure, text: String(localized: "会话已结束")))
         } catch {
-            exchanges.append(USSDExchange(role: .failure, text: error.localizedDescription))
+            exchanges.append(USSDExchange(role: .failure, text: error.userMessage))
         }
     }
 }
@@ -400,7 +415,7 @@ private struct USSDBubble: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .foregroundStyle(foreground)
-                .background(background, in: .rect(cornerRadius: 14))
+                .background(background, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             if exchange.role != .user { Spacer(minLength: 60) }
         }
     }
@@ -413,11 +428,11 @@ private struct USSDBubble: View {
         }
     }
 
-    private var background: Color {
+    private var background: AnyShapeStyle {
         switch exchange.role {
-        case .user: .accentColor
-        case .network: Color(nsColor: .controlBackgroundColor)
-        case .failure: .clear
+        case .user: AnyShapeStyle(Color.accentColor)
+        case .network: AnyShapeStyle(.fill.secondary)
+        case .failure: AnyShapeStyle(.clear)
         }
     }
 }

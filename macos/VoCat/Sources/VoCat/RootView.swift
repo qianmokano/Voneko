@@ -139,7 +139,7 @@ struct RootView: View {
         case .exportProxy: ExportProxyView()
         case .logs: LogsView()
         case .extensions: ExtensionsView()
-        case .settings: SettingsView().navigationTitle("设置")
+        case .settings: SettingsPage()
         }
     }
 }

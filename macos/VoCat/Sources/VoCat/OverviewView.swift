@@ -5,6 +5,8 @@ import VoCatKit
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
     @State private var composeFrom: ComposeTarget?
+    /// Room for the four host cards in one row; otherwise two by two.
+    @State private var wide = true
 
     var body: some View {
         ScrollView {
@@ -24,9 +26,10 @@ struct OverviewView: View {
             }
             .padding(20)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 820 } action: { wide = $0 }
         .navigationTitle("概览")
         .navigationSubtitle(summary)
-        .toolbar { RefreshToolbarItem() }
+        .toolbar { RefreshToolbarItem { await model.refreshHost() } }
         .sheet(item: $composeFrom) { target in
             ComposeSheet(initialDeviceID: target.id) { contact in
                 model.openSMSContact = contact.id
@@ -52,7 +55,7 @@ struct OverviewView: View {
 
     private var summaryTiles: some View {
         let devices = model.devices
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
             SummaryTile(
                 title: "设备在线",
                 value: devices.filter(\.healthy).count,
@@ -102,7 +105,7 @@ struct OverviewView: View {
                 }
                 .vocatCard()
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14)], spacing: 14) {
+                LazyVGrid(columns: deviceColumns, spacing: 14) {
                     ForEach(model.devices) { device in
                         OverviewDeviceCard(device: device) { composeFrom = ComposeTarget(id: device.id) }
                     }
@@ -111,12 +114,17 @@ struct OverviewView: View {
         }
     }
 
+    /// A single device uses the full width instead of leaving half a row empty.
+    private var deviceColumns: [GridItem] {
+        model.devices.count == 1 ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 320), spacing: 14)]
+    }
+
     @ViewBuilder
     private func hostSection(_ host: DashboardHost) -> some View {
         let perf = host.perf
         VStack(alignment: .leading, spacing: 10) {
             Text("这台 Mac").font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: wide ? 4 : 2), spacing: 12) {
                 MetricCard(title: "CPU", value: Format.percent(perf.cpuPercent), caption: host.host.cpuModel) {
                     Sparkline(samples: model.cpuHistory, color: .blue, maximum: 100)
                 }
@@ -125,14 +133,14 @@ struct OverviewView: View {
                     value: Format.percent(perf.memoryPercent),
                     caption: "\(Format.bytes(perf.memoryUsedBytes)) / \(Format.bytes(perf.memoryTotalBytes))"
                 ) {
-                    Gauge(value: min(perf.memoryPercent, 100), in: 0...100) {}.gaugeStyle(.accessoryLinear).tint(.purple)
+                    UsageBar(percent: perf.memoryPercent, color: .purple)
                 }
                 MetricCard(
                     title: "磁盘",
                     value: Format.percent(perf.diskPercent),
                     caption: "\(Format.bytes(perf.diskUsedBytes)) / \(Format.bytes(perf.diskTotalBytes))"
                 ) {
-                    Gauge(value: min(perf.diskPercent, 100), in: 0...100) {}.gaugeStyle(.accessoryLinear).tint(.teal)
+                    UsageBar(percent: perf.diskPercent, color: .teal)
                 }
                 MetricCard(
                     title: "网络",
@@ -216,7 +224,8 @@ struct OverviewDeviceCard: View {
                 StatBox(title: "运营商") { Text(device.healthy ? device.operatorName : "—") }
                 StatBox(title: "网络") { Text(network) }
             }
-            status
+            // One height for every state, so cards in a row line up.
+            status.frame(minHeight: 34)
             Divider()
             HStack {
                 Button(action: compose) {
@@ -266,6 +275,7 @@ struct OverviewDeviceCard: View {
     private var status: some View {
         if !device.healthy {
             Label("模组没有响应。检查 USB 连接，或打开详情查看原因。", systemImage: "exclamationmark.triangle.fill")
+                .lineLimit(1)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .symbolRenderingMode(.multicolor)

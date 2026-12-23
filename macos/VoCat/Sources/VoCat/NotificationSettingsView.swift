@@ -31,6 +31,7 @@ struct NotificationChannel: Identifiable, Hashable, Sendable {
     let id: String
     let title: LocalizedStringResource
     let systemImage: String
+    let color: Color
     let fields: [Field]
     let testable: Bool
 
@@ -38,14 +39,14 @@ struct NotificationChannel: Identifiable, Hashable, Sendable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
     static let all: [NotificationChannel] = [
-        NotificationChannel(id: "telegram", title: "Telegram", systemImage: "paperplane", fields: [
+        NotificationChannel(id: "telegram", title: "Telegram", systemImage: "paperplane.fill", color: .blue, fields: [
             Field(key: "bot_token", label: "Bot Token", kind: .secret),
             Field(key: "chat_id", label: "Chat ID", kind: .text()),
             Field(key: "admin_id", label: "管理员 ID", kind: .text(prompt: String(localized: "可远程控制 Bot 的用户"))),
             Field(key: "base_url", label: "API 地址", kind: .text(prompt: "https://api.telegram.org")),
             Field(key: "proxy", label: "代理", kind: .text(prompt: "socks5://host:port")),
         ], testable: true),
-        NotificationChannel(id: "email", title: "邮件", systemImage: "envelope", fields: [
+        NotificationChannel(id: "email", title: "邮件", systemImage: "envelope.fill", color: .teal, fields: [
             Field(key: "smtp_host", label: "SMTP 服务器", kind: .text()),
             Field(key: "smtp_port", label: "端口", kind: .integer),
             Field(key: "use_ssl", label: "使用 SSL", kind: .toggle),
@@ -54,7 +55,7 @@ struct NotificationChannel: Identifiable, Hashable, Sendable {
             Field(key: "from_address", label: "发件人", kind: .text()),
             Field(key: "to_addresses", label: "收件人（每行一个）", kind: .list),
         ], testable: true),
-        NotificationChannel(id: "webhook", title: "Webhook", systemImage: "link", fields: [
+        NotificationChannel(id: "webhook", title: "Webhook", systemImage: "link", color: .gray, fields: [
             Field(key: "urls", label: "URL（每行一个）", kind: .list),
             Field(key: "secret", label: "签名密钥", kind: .secret),
             Field(key: "timeout_ms", label: "超时（毫秒）", kind: .integer),
@@ -62,27 +63,27 @@ struct NotificationChannel: Identifiable, Hashable, Sendable {
             Field(key: "headers", label: "请求头（Name: value）", kind: .headers),
             Field(key: "text_template", label: "文本模板", kind: .multiline),
         ], testable: true),
-        NotificationChannel(id: "bark", title: "Bark", systemImage: "app.badge", fields: [
+        NotificationChannel(id: "bark", title: "Bark", systemImage: "app.badge.fill", color: .red, fields: [
             Field(key: "urls", label: "URL（每行一个）", kind: .list),
             Field(key: "group", label: "分组", kind: .text()),
             Field(key: "icon", label: "图标 URL", kind: .text()),
             Field(key: "level", label: "级别", kind: .text(prompt: "active / timeSensitive / passive")),
         ], testable: true),
-        NotificationChannel(id: "meow", title: "MeoW", systemImage: "cat", fields: [
+        NotificationChannel(id: "meow", title: "MeoW", systemImage: "cat.fill", color: .orange, fields: [
             Field(key: "nickname", label: "昵称", kind: .text()),
             Field(key: "url", label: "URL", kind: .text()),
             Field(key: "img_url", label: "图片 URL", kind: .text()),
         ], testable: true),
-        NotificationChannel(id: "pushplus", title: "PushPlus", systemImage: "bell", fields: [
+        NotificationChannel(id: "pushplus", title: "PushPlus", systemImage: "bell.fill", color: .purple, fields: [
             Field(key: "token", label: "Token", kind: .secret),
             Field(key: "topic", label: "群组编码", kind: .text()),
             Field(key: "channel", label: "渠道", kind: .text(prompt: "wechat")),
         ], testable: false),
-        NotificationChannel(id: "wecom", title: "企业微信", systemImage: "bubble.left.and.bubble.right", fields: [
+        NotificationChannel(id: "wecom", title: "企业微信", systemImage: "bubble.left.and.bubble.right.fill", color: .green, fields: [
             Field(key: "urls", label: "机器人 URL（每行一个）", kind: .secretList),
             Field(key: "payload_template", label: "消息模板", kind: .multiline),
         ], testable: true),
-        NotificationChannel(id: "lark", title: "飞书", systemImage: "bird", fields: [
+        NotificationChannel(id: "lark", title: "飞书", systemImage: "bird.fill", color: .indigo, fields: [
             Field(key: "url", label: "机器人 URL", kind: .secret),
             Field(key: "signing_enabled", label: "签名校验", kind: .toggle),
             Field(key: "secret", label: "签名密钥", kind: .secret),
@@ -105,17 +106,19 @@ struct NotificationSettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             List(NotificationChannel.all, selection: Binding(get: { selection }, set: { if let value = $0 { selection = value } })) { channel in
-                HStack {
-                    Label(String(localized: channel.title), systemImage: channel.systemImage)
+                let enabled = stored[channel.id]?["enabled"] == .bool(true)
+                HStack(spacing: 8) {
+                    IconTile(systemImage: channel.systemImage, color: enabled ? channel.color : .gray, size: 22)
+                    Text(channel.title).lineLimit(1)
                     Spacer()
-                    if stored[channel.id]?["enabled"] == .bool(true) {
-                        Circle().fill(.green).frame(width: 7, height: 7)
+                    if enabled {
+                        Circle().fill(.green).frame(width: 7, height: 7).accessibilityLabel(Text("已启用"))
                     }
                 }
                 .tag(channel)
             }
-            .listStyle(.sidebar)
-            .frame(width: 170)
+            .listStyle(.inset)
+            .frame(width: 180)
 
             Divider()
 
@@ -138,7 +141,7 @@ struct NotificationSettingsView: View {
                 stored = try await model.client.notificationSettings()
                 loadError = nil
             } catch {
-                loadError = error.localizedDescription
+                loadError = error.userMessage
             }
         }
     }
@@ -159,7 +162,10 @@ private struct ChannelEditor: View {
     var body: some View {
         Form {
             Section {
-                Toggle("启用 \(String(localized: channel.title))", isOn: boolBinding("enabled"))
+                HStack(spacing: 12) {
+                    IconTile(systemImage: channel.systemImage, color: draft["enabled"] == .bool(true) ? channel.color : .gray, size: 30)
+                    Toggle("启用 \(String(localized: channel.title))", isOn: boolBinding("enabled")).fontWeight(.medium)
+                }
             }
             Section("配置") {
                 ForEach(channel.fields) { field in
@@ -170,9 +176,9 @@ private struct ChannelEditor: View {
             Section {
                 HStack {
                     if let status {
-                        Label(status.text, systemImage: status.failed ? "exclamationmark.triangle.fill" : "checkmark.circle")
-                            .foregroundStyle(status.failed ? .red : .secondary)
-                            .lineLimit(3)
+                        Banner(message: status.text, status: status.failed ? .bad : .good)
+                    } else if dirty {
+                        Text("有未保存的更改").foregroundStyle(.secondary)
                     }
                     Spacer()
                     if channel.testable {
@@ -180,10 +186,12 @@ private struct ChannelEditor: View {
                             .vocatButton()
                             .disabled(testing)
                     }
-                    Button(saving ? "正在保存…" : "保存") { Task { await save() } }
-                        .vocatButton(prominent: true)
-                        .disabled(saving || !dirty)
-                        .keyboardShortcut("s")
+                    if dirty || saving {
+                        Button(saving ? "正在保存…" : "保存") { Task { await save() } }
+                            .vocatButton(prominent: true)
+                            .disabled(saving || !dirty)
+                            .keyboardShortcut("s")
+                    }
                 }
                 .font(.callout)
             }
@@ -212,7 +220,7 @@ private struct ChannelEditor: View {
                 TextEditor(text: textBinding(field))
                     .font(.system(.callout, design: .monospaced))
                     .frame(minHeight: field.kind == .multiline ? 90 : 54)
-                    .scrollContentBackground(.hidden)
+                    .modifier(EditorField())
             }
         case .secretList:
             LabeledContent(String(localized: field.label)) {
@@ -222,7 +230,7 @@ private struct ChannelEditor: View {
                 TextEditor(text: textBinding(field))
                     .font(.system(.callout, design: .monospaced))
                     .frame(minHeight: 54)
-                    .scrollContentBackground(.hidden)
+                    .modifier(EditorField())
             }
         }
     }
@@ -328,7 +336,7 @@ private struct ChannelEditor: View {
             onSaved(try await model.client.saveNotification(channel: channel.id, composed()))
             status = (String(localized: "已保存"), false)
         } catch {
-            status = (error.localizedDescription, true)
+            status = (error.userMessage, true)
         }
     }
 
@@ -339,8 +347,18 @@ private struct ChannelEditor: View {
             try await model.client.testNotification(channel: channel.id, composed())
             status = (String(localized: "测试消息已发送"), false)
         } catch {
-            status = (error.localizedDescription, true)
+            status = (error.userMessage, true)
         }
+    }
+}
+
+/// Gives a TextEditor in a form a visible field to type in.
+private struct EditorField: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .padding(6)
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 
