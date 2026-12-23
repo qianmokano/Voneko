@@ -34,7 +34,7 @@ struct ExportProxyView: View {
                 }
                 .disabled(locked || model.devices.isEmpty)
             }
-            RefreshToolbarItem()
+            RefreshToolbarItem { await reload() }
         }
         .sheet(item: $editing) { draft in
             ExportProxyEditor(draft: draft) { Task { await reload() } }
@@ -58,12 +58,10 @@ struct ExportProxyView: View {
 
     private var content: some View {
         Form {
-            if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
-            }
+            MessageSection(error: $error)
             Section {
                 if configs.isEmpty {
-                    Text("没有导出代理。").foregroundStyle(.secondary)
+                    EmptyRow(title: "没有导出代理。", systemImage: "point.3.connected.trianglepath.dotted")
                 }
                 ForEach(configs) { config in
                     ExportRow(
@@ -91,7 +89,7 @@ struct ExportProxyView: View {
         } catch VoCatError.api(_, "developer_mode_required", _) {
             locked = true
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -100,7 +98,7 @@ struct ExportProxyView: View {
             try await model.client.deleteExportProxy(id: config.id)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
         await reload()
     }
@@ -114,44 +112,31 @@ private struct ExportRow: View {
     let delete: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "circle.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(dotColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(config.name.isEmpty ? config.id : config.name)
-                Text([config.mode.uppercased(), status?.listen ?? "\(config.listenHost):\(config.listenPort)", device?.name ?? config.deviceId]
-                    .joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                if let failure = status?.error, !failure.isEmpty {
-                    Text(failure).font(.caption).foregroundStyle(.red)
+        VStack(alignment: .leading, spacing: 6) {
+            ItemRow(
+                title: config.name.isEmpty ? config.id : config.name,
+                subtitle: [config.mode.uppercased(), status?.listen ?? "\(config.listenHost):\(config.listenPort)", device?.name ?? config.deviceId]
+                    .joined(separator: " · "),
+                systemImage: "point.3.connected.trianglepath.dotted",
+                color: .indigo,
+                active: config.enabled
+            ) {
+                stateChip
+                RowMenu {
+                    Button("编辑…", action: edit)
+                    Button("删除", role: .destructive, action: delete)
                 }
             }
-            Spacer()
-            Text(stateText).foregroundStyle(.secondary)
-            Menu {
-                Button("编辑…", action: edit)
-                Button("删除", role: .destructive, action: delete)
-            } label: {
-                Image(systemName: "ellipsis.circle")
+            if let failure = status?.error, !failure.isEmpty {
+                Banner(message: failure).font(.callout)
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
         }
     }
 
-    private var dotColor: Color {
-        if status?.running == true { return .green }
-        if config.enabled { return .orange }
-        return .secondary
-    }
-
-    private var stateText: String {
-        if status?.running == true { return String(localized: "运行中") }
-        if config.enabled { return String(localized: "未运行") }
-        return String(localized: "已停用")
+    private var stateChip: StatusChip {
+        if status?.running == true { return StatusChip(title: "运行中", status: .good) }
+        if config.enabled { return StatusChip(title: "未运行", status: .warning) }
+        return StatusChip(title: "已停用", status: .neutral)
     }
 }
 
@@ -212,7 +197,7 @@ private struct ExportProxyEditor: View {
                     }
                 }
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                    Section { Banner(message: error) }
                 }
             }
             .formStyle(.grouped)
@@ -243,7 +228,7 @@ private struct ExportProxyEditor: View {
             onSaved()
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }

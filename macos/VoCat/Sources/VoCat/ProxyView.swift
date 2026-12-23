@@ -23,15 +23,11 @@ struct ProxyView: View {
 
     var body: some View {
         Form {
-            if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
-            } else if let notice {
-                Section { Label(notice, systemImage: "info.circle").foregroundStyle(.secondary) }
-            }
+            MessageSection(error: $error, notice: $notice)
 
             Section {
                 if proxies.isEmpty {
-                    Text("还没有前置代理。").foregroundStyle(.secondary)
+                    EmptyRow(title: "还没有前置代理。", systemImage: "network")
                 }
                 ForEach(proxies) { proxy in
                     ProxyRow(
@@ -52,11 +48,8 @@ struct ProxyView: View {
                     )
                 }
             } header: {
-                HStack {
-                    Text("前置代理")
-                    Spacer()
-                    Button("添加…") { editingProxy = ProxyDraft(proxy: UpstreamProxy(), isNew: true) }
-                        .buttonStyle(.link)
+                ActionHeader(title: "前置代理", actionTitle: "添加…") {
+                    editingProxy = ProxyDraft(proxy: UpstreamProxy(), isNew: true)
                 }
             } footer: {
                 Text("VoWiFi 隧道通过 SOCKS5 代理连接运营商，代理必须支持 UDP。").foregroundStyle(.secondary)
@@ -64,7 +57,7 @@ struct ProxyView: View {
 
             Section {
                 if bindings.isEmpty {
-                    Text("没有绑定的配置。").foregroundStyle(.secondary)
+                    EmptyRow(title: "没有绑定的配置。", systemImage: "simcard")
                 }
                 ForEach(bindings) { binding in
                     BindingRow(
@@ -75,12 +68,8 @@ struct ProxyView: View {
                     )
                 }
             } header: {
-                HStack {
-                    Text("按 SIM / eSIM 配置")
-                    Spacer()
-                    Button("绑定…") { addingBinding = true }
-                        .buttonStyle(.link)
-                        .disabled(!proxies.contains(where: \.enabled))
+                ActionHeader(title: "按 SIM / eSIM 配置", actionTitle: "绑定…", disabled: !proxies.contains(where: \.enabled)) {
+                    addingBinding = true
                 }
             } footer: {
                 Text("绑定优先于国家规则。按国家规则匹配的配置首次连接时会自动生成绑定。").foregroundStyle(.secondary)
@@ -88,7 +77,7 @@ struct ProxyView: View {
 
             Section {
                 if rules.isEmpty {
-                    Text("没有国家规则。").foregroundStyle(.secondary)
+                    EmptyRow(title: "没有国家规则。", systemImage: "globe")
                 }
                 ForEach(rules) { rule in
                     RuleRow(
@@ -100,13 +89,7 @@ struct ProxyView: View {
                     )
                 }
             } header: {
-                HStack {
-                    Text("按国家")
-                    Spacer()
-                    Button("添加…") { addingRule = true }
-                        .buttonStyle(.link)
-                        .disabled(proxies.isEmpty)
-                }
+                ActionHeader(title: "按国家", actionTitle: "添加…", disabled: proxies.isEmpty) { addingRule = true }
             } footer: {
                 Text("按 SIM 归属国（MCC）为没有绑定的配置选择代理。").foregroundStyle(.secondary)
             }
@@ -141,7 +124,7 @@ struct ProxyView: View {
             }
             .frame(minWidth: 720, minHeight: 520)
         }
-        .toolbar { RefreshToolbarItem() }
+        .toolbar { RefreshToolbarItem { await reload() } }
         .task { await reload() }
         .sheet(item: $editingProxy) { draft in
             ProxyEditor(draft: draft) { result in
@@ -190,7 +173,7 @@ struct ProxyView: View {
             if countries.isEmpty { countries = try await model.client.proxyCountries() }
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -199,7 +182,7 @@ struct ProxyView: View {
             try await action()
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
         await reload()
     }
@@ -229,7 +212,7 @@ struct ProxyView: View {
             notice = result.message
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -259,30 +242,25 @@ private struct ProxyRow: View {
     let delete: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(proxy.name.isEmpty ? proxy.id : proxy.name)
-                Text([proxy.addr, boundCount > 0 ? String(localized: "\(boundCount) 个配置") : nil].compactMap { $0 }.joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
+        ItemRow(
+            title: proxy.name.isEmpty ? proxy.id : proxy.name,
+            subtitle: [proxy.addr, boundCount > 0 ? String(localized: "\(boundCount) 个配置") : nil].compactMap { $0 }.joined(separator: " · "),
+            systemImage: "network",
+            color: .blue,
+            active: proxy.enabled
+        ) {
             if probing {
                 ProgressView().controlSize(.small)
             } else if let probeResult {
                 ProbeBadge(probe: probeResult)
             }
-            Menu {
+            RowMenu {
                 Button("检测连通性", action: runProbe)
                 Button("编辑…", action: edit)
                 Divider()
                 Button("删除", role: .destructive, action: delete)
-            } label: {
-                Image(systemName: "ellipsis.circle")
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            Toggle("", isOn: Binding(get: { proxy.enabled }, set: { setEnabled($0) }))
+            Toggle("启用", isOn: Binding(get: { proxy.enabled }, set: { setEnabled($0) }))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -316,18 +294,16 @@ private struct BindingRow: View {
     let unbind: () -> Void
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(displayName)
-                Text([Format.mask(binding.iccid), device?.name ?? binding.deviceId].joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
+        ItemRow(
+            title: displayName,
+            subtitle: [Format.mask(binding.iccid), device?.name ?? binding.deviceId].joined(separator: " · "),
+            systemImage: "simcard.fill",
+            color: .orange
+        ) {
             Label(proxy.map { $0.name.isEmpty ? $0.id : $0.name } ?? binding.upstreamProxyId, systemImage: "arrow.triangle.branch")
                 .foregroundStyle(proxy?.enabled == false ? .red : .secondary)
                 .help(proxy?.enabled == false ? Text("代理已停用，此配置的 VoWiFi 会连接失败") : Text(""))
-            Button("解除", role: .destructive, action: unbind)
+            Button("解绑", role: .destructive, action: unbind)
                 .buttonStyle(.borderless)
         }
     }
@@ -349,19 +325,18 @@ private struct RuleRow: View {
     let delete: () -> Void
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(country?.countryName ?? rule.countryName ?? rule.countryCode)
-                Text(["\(rule.countryCode)", country.map { "MCC " + $0.mccs.joined(separator: ", ") }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
+        ItemRow(
+            title: country?.countryName ?? rule.countryName ?? rule.countryCode,
+            subtitle: ["\(rule.countryCode)", country.map { "MCC " + $0.mccs.joined(separator: ", ") }].compactMap { $0 }.joined(separator: " · "),
+            systemImage: "globe",
+            color: .teal,
+            active: rule.enabled
+        ) {
             Label(proxy.map { $0.name.isEmpty ? $0.id : $0.name } ?? rule.upstreamProxyId, systemImage: "arrow.triangle.branch")
-                .foregroundStyle(.secondary)
-            Button("删除", role: .destructive, action: delete)
-                .buttonStyle(.borderless)
-            Toggle("", isOn: Binding(get: { rule.enabled }, set: { setEnabled($0) }))
+                .foregroundStyle(proxy?.enabled == false ? .red : .secondary)
+                .help(proxy?.enabled == false ? Text("代理已停用，此配置的 VoWiFi 会连接失败") : Text(""))
+            RowMenu { Button("删除", role: .destructive, action: delete) }
+            Toggle("启用", isOn: Binding(get: { rule.enabled }, set: { setEnabled($0) }))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -421,7 +396,7 @@ private struct ProxyEditor: View {
                     Text("检测会经代理做一次真实的 UDP DNS 查询；保存时也会自动检测。").foregroundStyle(.secondary)
                 }
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                    Section { Banner(message: error) }
                 }
             }
             .formStyle(.grouped)
@@ -455,7 +430,7 @@ private struct ProxyEditor: View {
             message = result.message
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -466,7 +441,7 @@ private struct ProxyEditor: View {
             onSaved(try await model.client.saveUpstreamProxy(outgoing, isNew: draft.isNew))
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }
@@ -497,7 +472,7 @@ private struct BindingEditor: View {
                     Text("如果该配置正在使用 VoWiFi，会立即通过新代理重新连接。").foregroundStyle(.secondary)
                 }
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                    Section { Banner(message: error) }
                 }
             }
             .formStyle(.grouped)
@@ -525,7 +500,7 @@ private struct BindingEditor: View {
             onSaved(try await model.client.bindProfiles([binding], to: proxyID))
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }

@@ -1,17 +1,78 @@
 import SwiftUI
 import VoCatKit
 
-/// The Settings window (⌘,) and the sidebar's Settings page show this view.
+enum SettingsTab: CaseIterable, Identifiable {
+    case general, messaging, notifications, mcp, services
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .general: "通用"
+        case .messaging: "短信与 VoWiFi"
+        case .notifications: "通知"
+        case .mcp: "MCP"
+        case .services: "后台服务"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .general: "gearshape"
+        case .messaging: "message"
+        case .notifications: "bell.badge"
+        case .mcp: "point.3.filled.connected.trianglepath.dotted"
+        case .services: "gearshape.2"
+        }
+    }
+
+    @MainActor @ViewBuilder
+    var content: some View {
+        switch self {
+        case .general: GeneralSettingsView()
+        case .messaging: MessagingSettingsView()
+        case .notifications: NotificationSettingsView()
+        case .mcp: MCPSettingsView()
+        case .services: BackgroundServicesView()
+        }
+    }
+}
+
+/// The Settings window (⌘,), with the system's toolbar tabs.
 struct SettingsView: View {
     var body: some View {
         TabView {
-            Tab("通用", systemImage: "gearshape") { GeneralSettingsView() }
-            Tab("短信与 VoWiFi", systemImage: "message") { MessagingSettingsView() }
-            Tab("通知", systemImage: "bell.badge") { NotificationSettingsView() }
-            Tab("MCP", systemImage: "point.3.filled.connected.trianglepath.dotted") { MCPSettingsView() }
-            Tab("后台服务", systemImage: "gearshape.2") { BackgroundServicesView() }
+            ForEach(SettingsTab.allCases) { tab in
+                Tab(tab.title, systemImage: tab.systemImage) { tab.content }
+            }
         }
         .frame(minWidth: 560, minHeight: 440)
+    }
+}
+
+/// The sidebar's Settings page. A TabView inside the split view's detail
+/// column draws its tabs over the toolbar edge, so this page has its own.
+struct SettingsPage: View {
+    @State private var tab = SettingsTab.general
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // The English titles don't fit as segments in the smallest window.
+            ViewThatFits(in: .horizontal) {
+                picker.pickerStyle(.segmented).fixedSize()
+                picker.pickerStyle(.menu).fixedSize()
+            }
+            .padding(.vertical, 12)
+            tab.content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .navigationTitle("设置")
+    }
+
+    private var picker: some View {
+        Picker("设置", selection: $tab) {
+            ForEach(SettingsTab.allCases) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
     }
 }
 
@@ -27,6 +88,11 @@ final class SettingsDraft<Value: Equatable & Sendable> {
 
     var dirty: Bool { value != saved }
 
+    func revert() {
+        value = saved
+        error = nil
+    }
+
     func load(_ fetch: () async throws -> Value) async {
         do {
             let fetched = try await fetch()
@@ -35,7 +101,7 @@ final class SettingsDraft<Value: Equatable & Sendable> {
             error = nil
         } catch is CancellationError {
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -50,32 +116,51 @@ final class SettingsDraft<Value: Equatable & Sendable> {
             error = nil
             notice = String(localized: "已保存")
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }
 
+/// The save row of a form. It appears once something changed (or there is a
+/// result to report), so an untouched form has no idle buttons.
 struct SaveBar: View {
     let dirty: Bool
     let saving: Bool
     let error: String?
     let notice: String?
+    var revert: (() -> Void)?
     let save: () -> Void
 
     var body: some View {
-        HStack {
-            if let error {
-                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).lineLimit(2)
-            } else if let notice, !dirty {
-                Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary)
+        if dirty || saving || error != nil || notice != nil {
+            HStack {
+                if let error {
+                    Banner(message: error)
+                } else if dirty {
+                    Text("有未保存的更改").foregroundStyle(.secondary)
+                } else if let notice {
+                    Banner(message: notice, status: .good)
+                }
+                Spacer()
+                if dirty || saving {
+                    if let revert {
+                        Button("还原", action: revert).vocatButton().disabled(saving)
+                    }
+                    Button(saving ? "正在保存…" : "保存", action: save)
+                        .vocatButton(prominent: true)
+                        .disabled(!dirty || saving)
+                        .keyboardShortcut("s")
+                }
             }
-            Spacer()
-            Button(saving ? "正在保存…" : "保存", action: save)
-                .vocatButton(prominent: true)
-                .disabled(!dirty || saving)
-                .keyboardShortcut("s")
+            .font(.callout)
         }
-        .font(.callout)
+    }
+}
+
+/// Stands in for a form's fields until they are loaded.
+struct LoadingRow: View {
+    var body: some View {
+        ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 6)
     }
 }
 
@@ -95,21 +180,20 @@ struct GeneralSettingsView: View {
                         Text("中文").tag("zh")
                         Text("English").tag("en")
                     }
+                } else if preferences.error == nil {
+                    LoadingRow()
+                }
+                SaveBar(dirty: preferences.dirty, saving: preferences.saving, error: preferences.error, notice: preferences.notice, revert: preferences.revert) {
+                    Task { await preferences.save { value in
+                        try await model.client.savePreferences(value)
+                        return value
+                    } }
                 }
             } header: {
                 Text("后台服务")
             } footer: {
                 Text("后台服务生成的通知、Telegram 消息和错误提示使用此语言。").foregroundStyle(.secondary)
             }
-            Section {
-                SaveBar(dirty: preferences.dirty, saving: preferences.saving, error: preferences.error, notice: preferences.notice) {
-                    Task { await preferences.save { value in
-                        try await model.client.savePreferences(value)
-                        return value
-                    } }
-                }
-            }
-
             Section {
                 if let binding = Binding($logging.value) {
                     Picker("记录级别", selection: binding.level) {
@@ -136,8 +220,10 @@ struct GeneralSettingsView: View {
                     if let stored = binding.wrappedValue.storedLogs {
                         LabeledContent("已保存", value: String(localized: "\(stored) 条"))
                     }
+                } else if logging.error == nil {
+                    LoadingRow()
                 }
-                SaveBar(dirty: logging.dirty, saving: logging.saving, error: logging.error, notice: logging.notice) {
+                SaveBar(dirty: logging.dirty, saving: logging.saving, error: logging.error, notice: logging.notice, revert: logging.revert) {
                     Task { await logging.save { try await model.client.saveLoggingSettings($0) } }
                 }
             } header: {
@@ -167,8 +253,10 @@ struct MessagingSettingsView: View {
                         Text("自动清理模组短信存储")
                         Text("短信保存到 VoCat 后从 SIM/模组中删除，避免存储写满后无法收信。")
                     }
+                } else if sms.error == nil {
+                    LoadingRow()
                 }
-                SaveBar(dirty: sms.dirty, saving: sms.saving, error: sms.error, notice: sms.notice) {
+                SaveBar(dirty: sms.dirty, saving: sms.saving, error: sms.error, notice: sms.notice, revert: sms.revert) {
                     Task { await sms.save { try await model.client.saveSMSSettings($0) } }
                 }
             } header: {
@@ -182,8 +270,10 @@ struct MessagingSettingsView: View {
                         Text("MTU 兼容模式")
                         Text("隧道丢包或大包超时时开启，会降低 IMS 报文的最大长度。")
                     }
+                } else if vowifi.error == nil {
+                    LoadingRow()
                 }
-                SaveBar(dirty: vowifi.dirty, saving: vowifi.saving, error: vowifi.error, notice: vowifi.notice) {
+                SaveBar(dirty: vowifi.dirty, saving: vowifi.saving, error: vowifi.error, notice: vowifi.notice, revert: vowifi.revert) {
                     Task { await vowifi.save { try await model.client.saveVoWiFiSettings($0) } }
                 }
             } header: {
@@ -206,8 +296,11 @@ struct MCPSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Text("VoCat 通过 MCP 向 Claude 等 AI 助手开放设备、短信和 eSIM 工具。助手经本机的 vocat 命令连接后台服务，不经过网络端口。")
-                    .foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 12) {
+                    IconTile(systemImage: "point.3.filled.connected.trianglepath.dotted", color: .indigo, size: 34)
+                    Text("VoCat 通过 MCP 向 Claude 等 AI 助手开放设备、短信和 eSIM 工具。助手经本机的 vocat 命令连接后台服务，不经过网络端口。")
+                        .foregroundStyle(.secondary)
+                }
             }
             Section("完整权限") {
                 CommandRow(command: "claude mcp add vocat -- \(Self.cliPath) mcp")

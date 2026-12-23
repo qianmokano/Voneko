@@ -32,7 +32,7 @@ struct AddDeviceView: View {
                     detailsSection(device)
                 }
                 if let saveError {
-                    Section { Label(saveError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                    Section { Banner(message: saveError) }
                 }
             }
             .formStyle(.grouped)
@@ -69,7 +69,7 @@ struct AddDeviceView: View {
                     Text("正在扫描…").foregroundStyle(.secondary)
                 }
             } else if let scanError {
-                Label(scanError, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                Banner(message: scanError)
             } else if available.isEmpty {
                 Text("没有未添加的设备。插入新的模组后点击“重新扫描”。").foregroundStyle(.secondary)
             } else {
@@ -158,7 +158,7 @@ struct AddDeviceView: View {
                 if available.count == 1, let only = available.first { select(only) }
             }
         } catch {
-            scanError = error.localizedDescription
+            scanError = error.userMessage
         }
     }
 
@@ -187,7 +187,7 @@ struct AddDeviceView: View {
             saveError = String(localized: "这个设备已断开，请重新扫描。")
             await scan()
         } catch {
-            saveError = error.localizedDescription
+            saveError = error.userMessage
         }
     }
 
@@ -226,10 +226,7 @@ private struct DiscoveredRow: View {
         HStack(spacing: 12) {
             Image(systemName: selected ? "largecircle.fill.circle" : "circle")
                 .foregroundStyle(selected ? Color.accentColor : .secondary)
-            Image(systemName: device.isReader ? "creditcard" : "simcard.fill")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
+            IconTile(systemImage: device.isReader ? "creditcard.fill" : "simcard.fill", color: selected ? .blue : .gray, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
                 Text(subtitle).font(.caption).foregroundStyle(.secondary).monospaced()
