@@ -5,53 +5,61 @@ import VoCatKit
 /// system sidebar stays the only sidebar, as in macOS 26's own apps).
 struct DevicesView: View {
     @Environment(AppModel.self) private var model
-    @State private var path: [Device.ID] = []
+    @Binding var path: NavigationPath
     @State private var adding = false
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                ForEach(model.devices) { device in
-                    NavigationLink(value: device.id) {
-                        DeviceRow(device: device)
-                    }
+        List {
+            ForEach(model.devices) { device in
+                NavigationLink(value: DeviceRoute.device(device.id)) {
+                    DeviceRow(device: device)
                 }
             }
-            .listStyle(.inset)
-            .overlay {
-                if model.devices.isEmpty {
-                    ContentUnavailableView {
-                        Label("还没有设备", systemImage: "simcard")
-                    } description: {
-                        Text("插入模组后点击“添加设备”。")
-                    } actions: {
-                        Button("添加设备") { adding = true }
-                    }
+        }
+        .listStyle(.inset)
+        .overlay {
+            if model.devices.isEmpty {
+                ContentUnavailableView {
+                    Label("还没有设备", systemImage: "simcard")
+                } description: {
+                    Text("插入模组后点击“添加设备”。")
+                } actions: {
+                    Button("添加设备") { adding = true }
                 }
             }
-            .navigationTitle("设备")
-            .navigationSubtitle(summary)
-            .toolbar {
-                ToolbarItem {
-                    Button {
-                        adding = true
-                    } label: {
-                        Label("添加设备", systemImage: "plus")
-                    }
-                    .keyboardShortcut("n")
-                    .help("添加设备")
+        }
+        .navigationTitle("设备")
+        .navigationSubtitle(summary)
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    adding = true
+                } label: {
+                    Label("添加设备", systemImage: "plus")
                 }
-                RefreshToolbarItem()
+                .keyboardShortcut("n")
+                .help("添加设备")
             }
-            .sheet(isPresented: $adding) {
-                AddDeviceView { id in path = [id] }
-            }
-            .navigationDestination(for: Device.ID.self) { id in
-                if let device = model.device(id: id) {
-                    DeviceDetailView(device: device)
-                } else {
-                    ContentUnavailableView("设备已断开", systemImage: "simcard.slash")
+            RefreshToolbarItem()
+        }
+        .sheet(isPresented: $adding) {
+            AddDeviceView { id in path = NavigationPath([DeviceRoute.device(id)]) }
+        }
+        .onChange(of: model.openDevice, initial: true) {
+            guard let id = model.openDevice else { return }
+            path = NavigationPath([DeviceRoute.device(id)])
+            model.openDevice = nil
+        }
+        .navigationDestination(for: DeviceRoute.self) { route in
+            if let device = model.device(id: route.deviceID) {
+                switch route {
+                case .device:
+                    DeviceDetailView(device: device) { tool in path.append(DeviceRoute.tool(device.id, tool)) }
+                case .tool(_, let tool):
+                    tool.destination(device)
                 }
+            } else {
+                ContentUnavailableView("设备已断开", systemImage: "simcard.slash")
             }
         }
     }
@@ -62,24 +70,39 @@ struct DevicesView: View {
     }
 }
 
+/// A page on the devices stack: a device's detail or one of its tools.
+enum DeviceRoute: Hashable {
+    case device(Device.ID)
+    case tool(Device.ID, DeviceTool)
+
+    var deviceID: Device.ID {
+        switch self {
+        case .device(let id), .tool(let id, _): id
+        }
+    }
+}
+
 struct DeviceRow: View {
     let device: Device
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "simcard.fill")
-                .font(.title2)
-                .foregroundStyle(device.displayStatus.color)
-                .frame(width: 28)
+            ModemIcon(status: device.displayStatus, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(device.name).font(.headline)
                 Text(rowSummary).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
-            if device.vowifiRuntime?.smsReady == true {
-                Label("VoWiFi", systemImage: "wifi").font(.caption).foregroundStyle(.secondary)
+            if !device.healthy {
+                StatusChip(title: "离线", status: .bad)
+            } else if let runtime = device.vowifiRuntime, device.vowifiEnabled == true {
+                StatusChip(title: "VoWiFi · \(Text(runtime.phaseTitle))", status: runtime.status, systemImage: "wifi")
+            } else if device.flightMode == true {
+                StatusChip(title: "飞行模式", status: .neutral, systemImage: "airplane")
             }
-            SignalLabel(dbm: device.modem?.signalDbm).font(.caption).foregroundStyle(.secondary)
+            if let dbm = device.modem?.currentSignalDbm, !device.isMissing {
+                SignalLabel(dbm: dbm).font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding(.vertical, 6)
     }
@@ -95,53 +118,53 @@ struct DeviceRow: View {
 struct DeviceDetailView: View {
     @Environment(AppModel.self) private var model
     let device: Device
+    /// Pushes a tool page for this device.
+    let openTool: (DeviceTool) -> Void
     @State private var pendingFlightMode: Bool?
     @State private var changingFlightMode = false
+    @State private var changingVoWiFi = false
+    @State private var composing = false
 
     var body: some View {
         Form {
-            if let error = model.lastActionError {
-                Section {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                }
+            MessageSection(error: Bindable(model).lastActionError)
+            Section { hero }
+            DeviceMissingSection(device: device)
+            Section { DeviceToolGrid(open: openTool) }
+            if !device.isMissing || device.vowifiEnabled == true {
+                Section("VoWiFi") { vowifi }
             }
-            Section("蜂窝网络") { cellular }
-            Section {
-                vowifi
-            } header: {
-                Text("VoWiFi")
+            // Unplugged, the modem has no readings: rows of dashes say nothing.
+            if !device.isMissing {
+                Section("蜂窝网络") { cellular }
             }
-            Section("SIM") { sim }
-            ESIMSection(device: device)
-            Section("数据连接") { data }
-            DeviceToolsSection(device: device)
+            if !device.isMissing || device.modem?.iccid?.isEmpty == false {
+                Section("SIM") { sim }
+            }
+            if !device.isMissing {
+                ESIMSection(device: device)
+                Section("数据连接") { data }
+            }
         }
         .formStyle(.grouped)
         .navigationTitle(device.name)
         .navigationSubtitle(statusSubtitle)
         .toolbar {
             ToolbarItem {
-                Toggle(isOn: Binding(
-                    get: { device.flightMode ?? false },
-                    set: { enabled in pendingFlightMode = enabled }
-                )) {
-                    Label("飞行模式", systemImage: "airplane")
+                Button {
+                    composing = true
+                } label: {
+                    Label("发短信", systemImage: "square.and.pencil")
                 }
-                .disabled(device.vowifiEnabled == true || changingFlightMode)
-                .help(device.vowifiEnabled == true
-                    ? String(localized: "VoWiFi 开启时飞行模式保持开启。关闭 VoWiFi 后可以切换。")
-                    : String(localized: "打开或关闭模组的蜂窝射频"))
-            }
-            ToolbarItem {
-                Toggle(isOn: Binding(
-                    get: { device.vowifiEnabled ?? false },
-                    set: { enabled in Task { await model.setVoWiFi(device, enabled: enabled) } }
-                )) {
-                    Label("VoWiFi", systemImage: "wifi")
-                }
-                .help("启用或关闭此设备的 VoWiFi")
+                .disabled(!device.healthy)
+                .help("用此设备发短信")
             }
             RefreshToolbarItem()
+        }
+        .sheet(isPresented: $composing) {
+            ComposeSheet(initialDeviceID: device.id) { contact in
+                model.openSMSContact = contact.id
+            }
         }
         .confirmationDialog(
             pendingFlightMode == true ? "打开飞行模式？" : "关闭飞行模式？",
@@ -175,6 +198,119 @@ struct DeviceDetailView: View {
         return parts.joined(separator: " · ")
     }
 
+    // MARK: Header
+
+    private var hero: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 14) {
+                ModemIcon(status: device.displayStatus, size: 52)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(device.name).font(.title2.weight(.semibold)).lineLimit(1)
+                    if !identity.isEmpty {
+                        Text(identity).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    chips.padding(.top, 5)
+                }
+                Spacer(minLength: 12)
+                signal
+            }
+            Divider()
+            HStack(spacing: 0) {
+                HeroToggle(
+                    title: "飞行模式",
+                    caption: flightCaption,
+                    systemImage: "airplane",
+                    color: .orange,
+                    isOn: Binding(
+                        get: { device.flightMode ?? false },
+                        set: { pendingFlightMode = $0 }
+                    )
+                )
+                .disabled(device.vowifiEnabled == true || changingFlightMode || !device.healthy)
+                .help(device.vowifiEnabled == true
+                    ? String(localized: "VoWiFi 开启时飞行模式保持开启。关闭 VoWiFi 后可以切换。")
+                    : String(localized: "打开或关闭模组的蜂窝射频"))
+                Divider().padding(.horizontal, 12)
+                HeroToggle(
+                    title: "VoWiFi",
+                    caption: vowifiCaption,
+                    systemImage: "wifi",
+                    color: .blue,
+                    isOn: Binding(
+                        get: { device.vowifiEnabled ?? false },
+                        set: { enabled in
+                            Task {
+                                changingVoWiFi = true
+                                await model.setVoWiFi(device, enabled: enabled)
+                                changingVoWiFi = false
+                            }
+                        }
+                    )
+                )
+                .disabled(changingVoWiFi || !device.healthy)
+                .help("启用或关闭此设备的 VoWiFi")
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var identity: String {
+        [device.modem?.model, device.modem?.firmware]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+    }
+
+    private var chips: some View {
+        HStack(spacing: 6) {
+            StatusChip(title: device.healthy ? "在线" : "离线", status: device.healthy ? .good : .bad)
+            switch device.registrationStateLabel {
+            case "registered": StatusChip(title: "蜂窝已注册", status: .good)
+            case "searching": StatusChip(title: "正在搜索网络", status: .warning)
+            case "denied": StatusChip(title: "注册被拒绝", status: .bad)
+            default: EmptyView()
+            }
+            if device.modem?.serviceBlocked == true {
+                StatusChip(title: "服务受限", status: .bad)
+            }
+            if let runtime = device.vowifiRuntime, device.vowifiEnabled == true {
+                StatusChip(title: "VoWiFi · \(Text(runtime.phaseTitle))", status: runtime.status, systemImage: "wifi")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var signal: some View {
+        let dbm = device.modem?.currentSignalDbm
+        VStack(alignment: .trailing, spacing: 3) {
+            if let dbm, let quality = SignalQuality(dbm: dbm) {
+                SignalBars(dbm: dbm).font(.title2).foregroundStyle(quality.color)
+                Text("\(dbm) dBm").font(.title3.weight(.semibold)).monospacedDigit()
+                Text(quality.title).font(.caption).foregroundStyle(.secondary)
+            } else if device.flightMode == true {
+                Image(systemName: "airplane").font(.title2).foregroundStyle(.secondary)
+                Text("射频已关闭").font(.caption).foregroundStyle(.secondary)
+            } else {
+                SignalBars(dbm: nil).font(.title2).foregroundStyle(.tertiary)
+                Text("无信号").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var flightCaption: Text {
+        if !device.healthy { return Text("设备离线，状态未知") }
+        if device.vowifiEnabled == true { return Text("VoWiFi 开启时保持开启") }
+        return device.flightMode == true ? Text("蜂窝射频已关闭") : Text("蜂窝射频已打开")
+    }
+
+    private var vowifiCaption: Text {
+        if let runtime = device.vowifiRuntime, device.vowifiEnabled == true { return Text(runtime.phaseTitle) }
+        return Text("经 Wi-Fi 收发短信")
+    }
+
+    // MARK: Sections
+
     @ViewBuilder
     private var cellular: some View {
         let modem = device.modem
@@ -197,29 +333,15 @@ struct DeviceDetailView: View {
     @ViewBuilder
     private var vowifi: some View {
         if let runtime = device.vowifiRuntime, device.vowifiEnabled == true {
-            LabeledContent("状态") {
-                Label {
-                    Text(runtime.phaseTitle)
-                } icon: {
-                    Circle().fill(runtime.status.color).frame(width: 8, height: 8)
-                }
-            }
-            HStack(spacing: 0) {
-                ReadinessStep(title: "SIM", done: runtime.simReady)
-                ReadinessStep(title: "接入", done: runtime.accessReady)
-                ReadinessStep(title: "隧道", done: runtime.tunnelReady)
-                ReadinessStep(title: "IMS", done: runtime.imsReady)
-                ReadinessStep(title: "SMS", done: runtime.smsReady)
-            }
-            .frame(maxWidth: .infinity)
+            VoWiFiStepper(runtime: runtime).frame(maxWidth: .infinity)
             LabeledValue(label: "ePDG", value: runtime.tunnel?.epdg)
             LabeledValue(label: "连接方式", value: runtime.tunnel?.proxyMode)
             LabeledValue(label: "运营商配置", value: runtime.carrierProfile)
             if let error = runtime.lastError, !error.isEmpty {
-                Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                Banner(message: error)
             }
         } else {
-            Text("VoWiFi 未启用。可在工具栏中打开。").foregroundStyle(.secondary)
+            Text("VoWiFi 未启用。打开上方的 VoWiFi 开关后，经 Wi-Fi 收发短信。").foregroundStyle(.secondary)
         }
     }
 
@@ -242,7 +364,7 @@ struct DeviceDetailView: View {
         LabeledValue(label: "内网 IP", value: device.privateIp)
         LabeledValue(label: "公网 IP", value: device.publicIp)
         if let error = device.networkError, !error.isEmpty {
-            Text(error).font(.caption).foregroundStyle(.red)
+            Banner(message: error)
         }
     }
 
@@ -259,16 +381,26 @@ struct DeviceDetailView: View {
     }
 }
 
-struct ReadinessStep: View {
+/// A switch with an icon and a one-line explanation, for the device header.
+private struct HeroToggle: View {
     let title: LocalizedStringKey
-    let done: Bool?
+    let caption: Text
+    let systemImage: String
+    let color: Color
+    @Binding var isOn: Bool
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        VStack(spacing: 4) {
-            Image(systemName: done == true ? "checkmark.circle.fill" : "circle.dashed")
-                .foregroundStyle(done == true ? .green : .secondary)
-                .font(.title3)
-            Text(title).font(.caption2).foregroundStyle(.secondary)
+        HStack(spacing: 10) {
+            IconTile(systemImage: systemImage, color: isEnabled ? color : .gray, size: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).fontWeight(.medium)
+                caption.font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Toggle(isOn: $isOn) { Text(title) }
+                .toggleStyle(.switch)
+                .labelsHidden()
         }
         .frame(maxWidth: .infinity)
     }
@@ -277,18 +409,21 @@ struct ReadinessStep: View {
 /// Toolbar refresh; on macOS 26 the system draws it as a glass button.
 struct RefreshToolbarItem: ToolbarContent {
     @Environment(AppModel.self) private var model
+    /// Reloads what the page itself fetched, besides the device list.
+    var reload: (() async -> Void)?
 
     var body: some ToolbarContent {
         ToolbarItem {
             Button {
                 Task {
                     await model.refreshDevices()
-                    await model.refreshDashboard()
+                    await reload?()
                 }
             } label: {
                 Label("刷新", systemImage: "arrow.clockwise")
             }
             .keyboardShortcut("r")
+            .help("刷新")
         }
     }
 }

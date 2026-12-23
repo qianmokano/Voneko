@@ -3,54 +3,57 @@ import VoCatKit
 
 struct SMSView: View {
     @Environment(AppModel.self) private var model
-    @State private var path: [SMSContact] = []
+    @Binding var path: NavigationPath
     @State private var search = ""
     @State private var composing = false
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                ForEach(filtered) { contact in
-                    NavigationLink(value: contact) {
-                        ConversationRow(contact: contact, showDevice: model.devices.count > 1)
-                    }
+        List {
+            ForEach(filtered) { contact in
+                NavigationLink(value: contact) {
+                    ConversationRow(contact: contact, showDevice: model.devices.count > 1)
                 }
             }
-            .listStyle(.inset)
-            .overlay {
-                if model.smsContacts.isEmpty {
-                    ContentUnavailableView("没有短信", systemImage: "message", description: Text("收到或发出的短信会显示在这里。"))
-                } else if filtered.isEmpty {
-                    ContentUnavailableView.search(text: search)
+        }
+        .listStyle(.inset)
+        .overlay {
+            if model.smsContacts.isEmpty {
+                ContentUnavailableView("没有短信", systemImage: "message", description: Text("收到或发出的短信会显示在这里。"))
+            } else if filtered.isEmpty {
+                ContentUnavailableView.search(text: search)
+            }
+        }
+        .searchable(text: $search, placement: .toolbar, prompt: Text("搜索号码或内容"))
+        .navigationTitle("短信")
+        .onChange(of: model.openSMSContact, initial: true) {
+            guard let id = model.openSMSContact else { return }
+            if let contact = model.smsContacts.first(where: { $0.id == id }) { path = NavigationPath([contact]) }
+            model.openSMSContact = nil
+        }
+        .navigationSubtitle(model.unreadSMS > 0 ? String(localized: "\(model.unreadSMS) 条未读") : "")
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    composing = true
+                } label: {
+                    Label("新短信", systemImage: "square.and.pencil")
                 }
+                .keyboardShortcut("n")
+                .disabled(model.devices.isEmpty)
             }
-            .searchable(text: $search, placement: .toolbar, prompt: Text("搜索号码或内容"))
-            .navigationTitle("短信")
-            .onChange(of: model.openSMSContact, initial: true) {
-                guard let id = model.openSMSContact else { return }
-                if let contact = model.smsContacts.first(where: { $0.id == id }) { path = [contact] }
-                model.openSMSContact = nil
-            }
-            .navigationSubtitle(model.unreadSMS > 0 ? String(localized: "\(model.unreadSMS) 条未读") : "")
-            .toolbar {
-                ToolbarItem {
-                    Button {
-                        composing = true
-                    } label: {
-                        Label("新短信", systemImage: "square.and.pencil")
-                    }
-                    .keyboardShortcut("n")
-                    .disabled(model.devices.isEmpty)
-                }
-                RefreshToolbarItem()
-            }
-            .navigationDestination(for: SMSContact.self) { contact in
-                ThreadView(contact: contact)
-            }
-            .sheet(isPresented: $composing) {
-                ComposeSheet { contact in
-                    path = [contact]
-                }
+            RefreshToolbarItem { await model.refreshSMSContacts() }
+        }
+        .onChange(of: model.composeSMS, initial: true) {
+            guard model.composeSMS else { return }
+            composing = true
+            model.composeSMS = false
+        }
+        .navigationDestination(for: SMSContact.self) { contact in
+            ThreadView(contact: contact)
+        }
+        .sheet(isPresented: $composing) {
+            ComposeSheet { contact in
+                path = NavigationPath([contact])
             }
         }
         .task {
@@ -82,14 +85,11 @@ struct ConversationRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Circle()
-                .fill(contact.unreadCount > 0 ? Color.accentColor : .clear)
-                .frame(width: 8, height: 8)
-                .padding(.top, 6)
-            VStack(alignment: .leading, spacing: 3) {
+            ContactAvatar(title: contact.title, peer: contact.peer)
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(contact.title).font(.headline).lineLimit(1)
-                    Spacer()
+                    Spacer(minLength: 6)
                     if let date = contact.lastDate {
                         Text(date, format: .relative(presentation: .named))
                             .font(.caption)
@@ -98,14 +98,40 @@ struct ConversationRow: View {
                 }
                 Text(contact.lastMessage ?? "")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(contact.unreadCount > 0 ? .primary : .secondary)
                     .lineLimit(2)
-                if showDevice, let name = contact.deviceName, !name.isEmpty {
-                    Text(name).font(.caption2).foregroundStyle(.tertiary)
+                if deviceName != nil || contact.unreadCount > 0 {
+                    HStack(spacing: 6) {
+                        if let deviceName {
+                            Text(deviceName)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        }
+                        Spacer(minLength: 0)
+                        if contact.unreadCount > 0 {
+                            Text(contact.unreadCount, format: .number)
+                                .font(.caption2.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .frame(minWidth: 18, minHeight: 18)
+                                .background(Color.accentColor, in: Capsule())
+                                .accessibilityLabel(Text("\(contact.unreadCount) 条未读"))
+                        }
+                    }
+                    .padding(.top, 2)
                 }
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private var deviceName: String? {
+        guard showDevice, let name = contact.deviceName, !name.isEmpty else { return nil }
+        return name
     }
 }
 
@@ -123,17 +149,27 @@ struct ThreadView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 8) {
+                LazyVStack(spacing: 2) {
                     if let loadError {
-                        Label(loadError, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                        Banner(message: loadError)
                     }
-                    ForEach(messages) { message in
-                        MessageBubble(message: message)
-                            .id(message.id)
-                            .contextMenu {
-                                Button("拷贝") { copy(message.body ?? "") }
-                                Button("删除", role: .destructive) { Task { await delete(message) } }
-                            }
+                    ForEach(messages.indices, id: \.self) { index in
+                        let message = messages[index]
+                        let previous = index > 0 ? messages[index - 1] : nil
+                        let next = index + 1 < messages.count ? messages[index + 1] : nil
+                        if let date = message.date, !MessageGrouping.sameDay(previous, message) {
+                            DaySeparator(date: date)
+                        }
+                        MessageBubble(
+                            message: message,
+                            joinsPrevious: MessageGrouping.joins(previous, message),
+                            joinsNext: MessageGrouping.joins(message, next)
+                        )
+                        .id(message.id)
+                        .contextMenu {
+                            Button("拷贝") { copy(message.body ?? "") }
+                            Button("删除", role: .destructive) { Task { await delete(message) } }
+                        }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -182,13 +218,22 @@ struct ThreadView: View {
                 Text(sendStatus).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 6)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("短信", text: $draft, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1...6)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .vocatGlass(cornerRadius: 18)
-                    .onSubmit { Task { await sendDraft() } }
+                HStack(alignment: .lastTextBaseline, spacing: 8) {
+                    TextField("短信", text: $draft, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .lineLimit(1...6)
+                        .onSubmit { Task { await sendDraft() } }
+                    if !draft.isEmpty {
+                        Text(SMSLength.describe(draft))
+                            .font(.caption2)
+                            .monospacedDigit()
+                            .foregroundStyle(.tertiary)
+                            .fixedSize()
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .vocatGlass(cornerRadius: 18)
                 Button {
                     Task { await sendDraft() }
                 } label: {
@@ -201,9 +246,6 @@ struct ThreadView: View {
                 .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || sending)
                 .keyboardShortcut(.return, modifiers: .command)
             }
-            if !draft.isEmpty {
-                Text(SMSLength.describe(draft)).font(.caption2).foregroundStyle(.tertiary).padding(.horizontal, 6)
-            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -215,7 +257,7 @@ struct ThreadView: View {
             loadError = nil
         } catch is CancellationError {
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.userMessage
         }
     }
 
@@ -231,7 +273,7 @@ struct ThreadView: View {
             await load()
             await model.refreshSMSContacts()
         } catch {
-            sendStatus = error.localizedDescription
+            sendStatus = error.userMessage
         }
     }
 
@@ -241,7 +283,7 @@ struct ThreadView: View {
             messages.removeAll { $0.id == message.id }
             await model.refreshSMSContacts()
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.userMessage
         }
     }
 
@@ -251,7 +293,7 @@ struct ThreadView: View {
             await model.refreshSMSContacts()
             dismiss()
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.userMessage
         }
     }
 
@@ -261,8 +303,49 @@ struct ThreadView: View {
     }
 }
 
+/// Consecutive messages in the same direction within a few minutes form a
+/// group: tighter spacing, joined corners, one timestamp at the end.
+enum MessageGrouping {
+    static let window: TimeInterval = 5 * 60
+
+    static func joins(_ first: SMSMessage?, _ second: SMSMessage?) -> Bool {
+        guard let first, let second, first.isOutgoing == second.isOutgoing,
+              let a = first.date, let b = second.date, sameDay(first, second)
+        else { return false }
+        return b.timeIntervalSince(a) < window
+    }
+
+    static func sameDay(_ first: SMSMessage?, _ second: SMSMessage?) -> Bool {
+        guard let a = first?.date, let b = second?.date else { return false }
+        return Calendar.current.isDate(a, inSameDayAs: b)
+    }
+}
+
+struct DaySeparator: View {
+    let date: Date
+
+    var body: some View {
+        Text(label)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+    }
+
+    private var label: String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return String(localized: "今天 \(time)") }
+        if calendar.isDateInYesterday(date) { return String(localized: "昨天 \(time)") }
+        return date.formatted(.dateTime.month().day().weekday().hour().minute())
+    }
+}
+
 struct MessageBubble: View {
     let message: SMSMessage
+    var joinsPrevious = false
+    var joinsNext = false
 
     var body: some View {
         HStack {
@@ -281,33 +364,55 @@ struct MessageBubble: View {
                 .foregroundStyle(message.isOutgoing ? .white : .primary)
                 .background(
                     message.isOutgoing ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.secondary),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    in: shape
                 )
-                HStack(spacing: 4) {
-                    if let date = message.date {
-                        Text(date, format: .dateTime.month().day().hour().minute())
+                if !joinsNext {
+                    HStack(spacing: 4) {
+                        if let date = message.date {
+                            Text(date, format: .dateTime.hour().minute())
+                        }
+                        if message.isOutgoing, let state = SMSOutcome.deliveryLabel(message) {
+                            Text("· \(state)")
+                        }
                     }
-                    if message.isOutgoing, let state = SMSOutcome.deliveryLabel(message) {
-                        Text("· \(state)")
-                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 6)
                 }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
             }
             if !message.isOutgoing { Spacer(minLength: 60) }
         }
+        .padding(.top, joinsPrevious ? 0 : 4)
+    }
+
+    /// Corners on the sender's side tighten where the bubble joins its neighbours.
+    private var shape: UnevenRoundedRectangle {
+        let large: CGFloat = 17
+        let small: CGFloat = 5
+        let top = joinsPrevious ? small : large
+        let bottom = joinsNext ? small : large
+        return message.isOutgoing
+            ? UnevenRoundedRectangle(topLeadingRadius: large, bottomLeadingRadius: large, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
+            : UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: large, topTrailingRadius: large, style: .continuous)
     }
 }
 
 struct ComposeSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    let initialDeviceID: Device.ID?
     let onSent: (SMSContact) -> Void
     @State private var deviceID: String = ""
     @State private var phone = ""
     @State private var text = ""
     @State private var sending = false
     @State private var error: String?
+
+    init(initialDeviceID: Device.ID? = nil, onSent: @escaping (SMSContact) -> Void) {
+        self.initialDeviceID = initialDeviceID
+        self.onSent = onSent
+    }
 
     var body: some View {
         NavigationStack {
@@ -325,7 +430,7 @@ struct ComposeSheet: View {
                     Text(SMSLength.describe(text)).font(.caption).foregroundStyle(.secondary)
                 }
                 if let error {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    Banner(message: error)
                 }
             }
             .formStyle(.grouped)
@@ -342,7 +447,8 @@ struct ComposeSheet: View {
         }
         .frame(minWidth: 420, minHeight: 360)
         .onAppear {
-            if deviceID.isEmpty { deviceID = model.devices.first(where: \.healthy)?.id ?? model.devices.first?.id ?? "" }
+            guard deviceID.isEmpty else { return }
+            deviceID = initialDeviceID ?? model.devices.first(where: \.healthy)?.id ?? model.devices.first?.id ?? ""
         }
     }
 
@@ -367,7 +473,7 @@ struct ComposeSheet: View {
             dismiss()
             if let contact { onSent(contact) }
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }

@@ -17,32 +17,99 @@ struct MenuBarContent: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                ForEach(model.devices) { device in
-                    HStack(spacing: 8) {
-                        Circle().fill(device.displayStatus.color).frame(width: 8, height: 8)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(device.name).font(.callout.weight(.medium))
-                            Text(summary(device)).font(.caption).foregroundStyle(.secondary)
+                VStack(spacing: 6) {
+                    ForEach(model.devices) { device in
+                        Button {
+                            model.openDevice = device.id
+                            open(.devices)
+                        } label: {
+                            deviceRow(device)
                         }
-                        Spacer()
-                        SignalLabel(dbm: device.modem?.signalDbm).font(.caption).labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
                     }
                 }
             }
+            if model.unreadSMS > 0 {
+                Button {
+                    open(.sms)
+                } label: {
+                    HStack(spacing: 10) {
+                        IconTile(systemImage: "message.fill", color: .orange, size: 24)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("\(model.unreadSMS) 条未读短信").font(.callout.weight(.medium))
+                            if let latest = model.smsContacts.first(where: { $0.unreadCount > 0 }) {
+                                Text("\(latest.title)：\(latest.lastMessage ?? "")")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                    }
+                    .padding(8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(HoverHighlight(cornerRadius: 10))
+            }
             Divider()
             HStack {
-                Button("打开 VoCat") {
-                    openWindow(id: "main")
-                    NSApp.activate()
+                Button("打开 VoCat") { open(nil) }
+                    .vocatButton(prominent: true)
+                Button {
+                    model.composeSMS = true
+                    open(nil)
+                } label: {
+                    Label("新短信", systemImage: "square.and.pencil")
                 }
-                .vocatButton(prominent: true)
+                .vocatButton()
+                .disabled(model.devices.isEmpty)
                 Spacer()
-                Button("退出") { NSApp.terminate(nil) }
-                    .vocatButton()
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    Label("退出 VoCat", systemImage: "power")
+                }
+                .labelStyle(.iconOnly)
+                .vocatButton()
+                .help("退出 VoCat")
             }
         }
         .padding(14)
-        .frame(width: 300)
+        .frame(width: 320)
+    }
+
+    private func open(_ section: SidebarItem?) {
+        if let section { model.openSection = section }
+        openWindow(id: "main")
+        NSApp.activate()
+    }
+
+    private func deviceRow(_ device: Device) -> some View {
+        HStack(spacing: 10) {
+            ModemIcon(status: device.displayStatus, size: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(device.name).font(.callout.weight(.medium)).lineLimit(1)
+                Group {
+                    if device.healthy {
+                        summary(device)
+                    } else {
+                        Text("离线").foregroundStyle(.red)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            SignalBars(dbm: device.modem?.currentSignalDbm)
+                .foregroundStyle(SignalQuality(dbm: device.modem?.currentSignalDbm)?.color ?? .secondary)
+        }
+        .padding(8)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Rectangle())
+        .modifier(HoverHighlight(cornerRadius: 10))
     }
 
     @ViewBuilder
@@ -55,10 +122,11 @@ struct MenuBarContent: View {
         }
     }
 
-    private func summary(_ device: Device) -> String {
+    private func summary(_ device: Device) -> Text {
         var parts = [device.operatorName]
-        if let mode = device.modem?.networkMode, !mode.isEmpty { parts.append(mode) }
-        if device.vowifiRuntime?.smsReady == true { parts.append("VoWiFi") }
-        return parts.joined(separator: " · ")
+        if let mode = device.modem?.networkMode, !mode.isEmpty, device.flightMode != true { parts.append(mode) }
+        let text = Text(parts.joined(separator: " · "))
+        guard let runtime = device.vowifiRuntime, device.vowifiEnabled == true else { return text }
+        return Text("\(text) · VoWiFi \(Text(runtime.phaseTitle))")
     }
 }

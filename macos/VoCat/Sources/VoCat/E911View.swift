@@ -26,19 +26,21 @@ struct E911View: View {
                     Label("E911 地址只适用于美国运营商的 SIM 卡。", systemImage: "info.circle").foregroundStyle(.secondary)
                 }
             }
-            if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
-            }
+            DeviceMissingSection(device: device)
+            MessageSection(error: $error)
             if session == nil && !notUS {
                 Section {
-                    Text("美国运营商要求先登记紧急呼叫地址，才会开通 Wi-Fi 通话。VoCat 会用 SIM 卡向运营商认证并读取当前登记的地址。")
-                        .foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 12) {
+                        IconTile(systemImage: DeviceTool.e911.systemImage, color: DeviceTool.e911.color, size: 34)
+                        Text("美国运营商要求先登记紧急呼叫地址，才会开通 Wi-Fi 通话。VoCat 会用 SIM 卡向运营商认证并读取当前登记的地址。")
+                            .foregroundStyle(.secondary)
+                    }
                     HStack {
                         if opening { ProgressView().controlSize(.small) }
                         Spacer()
                         Button(opening ? "正在连接运营商…" : "连接运营商") { Task { await open() } }
                             .vocatButton(prominent: true)
-                            .disabled(opening)
+                            .disabled(opening || device.isMissing)
                     }
                 }
             }
@@ -187,7 +189,7 @@ struct E911View: View {
             session = nil
             error = String(localized: "运营商会话已过期，请重新连接。")
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -202,7 +204,7 @@ struct E911View: View {
             notUS = true
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 

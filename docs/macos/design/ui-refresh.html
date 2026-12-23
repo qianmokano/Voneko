@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoCat for macOS — UI refresh (high-fidelity mockup)</title>
+<style>
+  :root {
+    --win-w: 1120px;
+    --win-h: 720px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, monospace;
+    --accent: #0a84ff;
+    --green: #30b158;
+    --orange: #f59e0b;
+    --red: #ff453a;
+    --purple: #a855f7;
+    --teal: #14b8a6;
+    --label: #1d1d1f;
+    --label2: rgba(60, 60, 67, .62);
+    --label3: rgba(60, 60, 67, .34);
+    --sep: rgba(60, 60, 67, .14);
+    --window: #f5f5f7;
+    --content: #ffffff;
+    --group: #ffffff;
+    --groupbg: #f2f2f5;
+    --fill: rgba(120, 120, 128, .12);
+    --fill2: rgba(120, 120, 128, .08);
+    --sidebar: rgba(236, 236, 240, .78);
+    --glass: rgba(255, 255, 255, .62);
+    --glass-edge: rgba(255, 255, 255, .9);
+    --shadow: 0 30px 70px rgba(0, 0, 0, .22), 0 0 0 .5px rgba(0, 0, 0, .22);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --label: #f5f5f7;
+      --label2: rgba(235, 235, 245, .6);
+      --label3: rgba(235, 235, 245, .3);
+      --sep: rgba(255, 255, 255, .1);
+      --window: #1e1e20;
+      --content: #1e1e20;
+      --group: #2a2a2d;
+      --groupbg: #1e1e20;
+      --fill: rgba(120, 120, 128, .24);
+      --fill2: rgba(120, 120, 128, .16);
+      --sidebar: rgba(44, 44, 48, .8);
+      --glass: rgba(60, 60, 66, .55);
+      --glass-edge: rgba(255, 255, 255, .14);
+      --shadow: 0 30px 70px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); color: var(--label); -webkit-font-smoothing: antialiased; }
+  .page { padding: 8px 0 24px; }
+  .intro { max-width: 1120px; margin: 0 auto 18px; font-size: 14px; line-height: 1.55; }
+  .intro h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .intro p { margin: 0; color: var(--label2); }
+  .screen { margin: 0 auto 34px; width: var(--win-w); }
+  .screen > h2 { font-size: 15px; margin: 0 0 4px; }
+  .screen > ul { margin: 0 0 12px; padding-left: 18px; font-size: 13px; color: var(--label2); line-height: 1.6; }
+
+  /* ---------- window chrome ---------- */
+  .win {
+    width: var(--win-w); height: var(--win-h); border-radius: 16px; overflow: hidden; position: relative;
+    background: var(--window); box-shadow: var(--shadow); display: flex; font-size: 13px;
+    background-image: radial-gradient(1200px 600px at 0% 0%, rgba(10, 132, 255, .10), transparent 60%),
+                      radial-gradient(900px 500px at 100% 100%, rgba(168, 85, 247, .08), transparent 60%);
+  }
+  .sidebar {
+    width: 212px; margin: 8px; border-radius: 14px; padding: 46px 8px 8px; flex: none;
+    background: var(--sidebar); backdrop-filter: blur(30px) saturate(1.6);
+    box-shadow: inset 0 0 0 .5px var(--glass-edge), 0 6px 18px rgba(0,0,0,.06);
+    position: relative;
+  }
+  .lights { position: absolute; top: 16px; left: 16px; display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .sb-sec { font-size: 11px; font-weight: 600; color: var(--label3); padding: 12px 10px 4px; }
+  .sb-item { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 8px; color: var(--label); }
+  .sb-item svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+  .sb-item.on { background: var(--fill); font-weight: 500; }
+  .sb-item .badge { margin-left: auto; font-size: 11px; color: var(--label2); background: var(--fill); padding: 0 7px; border-radius: 9px; line-height: 17px; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .toolbar { height: 52px; display: flex; align-items: center; padding: 0 16px 0 14px; gap: 10px; flex: none; }
+  .toolbar .titles { display: flex; flex-direction: column; line-height: 1.2; }
+  .toolbar .t { font-size: 15px; font-weight: 700; }
+  .toolbar .s { font-size: 11px; color: var(--label2); }
+  .toolbar .back { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; }
+  .spacer { flex: 1; }
+  .gbtn {
+    height: 30px; min-width: 30px; padding: 0 11px; border-radius: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--glass); backdrop-filter: blur(20px) saturate(1.8); color: var(--label); font-size: 13px;
+    box-shadow: inset 0 0 0 .5px var(--glass-edge), 0 1px 4px rgba(0,0,0,.08);
+  }
+  .gbtn svg { width: 15px; height: 15px; }
+  .gbtn.prominent { background: var(--accent); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 2px 8px rgba(10,132,255,.35); }
+  .gbtn-group { display: inline-flex; border-radius: 15px; background: var(--glass); box-shadow: inset 0 0 0 .5px var(--glass-edge), 0 1px 4px rgba(0,0,0,.08); }
+  .gbtn-group .gbtn { background: none; box-shadow: none; }
+  .search { width: 200px; justify-content: flex-start; color: var(--label3); }
+  .content { flex: 1; overflow: hidden; padding: 4px 20px 20px; }
+
+  /* ---------- building blocks ---------- */
+  .card { background: var(--group); border-radius: 14px; box-shadow: 0 0 0 .5px var(--sep), 0 1px 2px rgba(0,0,0,.04); padding: 14px 16px; }
+  .sec-h { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; margin: 16px 2px 8px; }
+  .sec-h .more { margin-left: auto; font-weight: 400; color: var(--accent); font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .chip.good { color: #1f8a43; background: rgba(48,177,88,.14); }
+  .chip.warn { color: #b26a00; background: rgba(245,158,11,.16); }
+  .chip.bad { color: #d70015; background: rgba(255,69,58,.14); }
+  .chip.neutral { color: var(--label2); background: var(--fill); }
+  .chip.info { color: #0062cc; background: rgba(10,132,255,.13); }
+  @media (prefers-color-scheme: dark) {
+    .chip.good { color: #4cd471; } .chip.warn { color: #ffbe3d; } .chip.bad { color: #ff6961; } .chip.info { color: #5eb0ff; }
+  }
+  .muted { color: var(--label2); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+  .bars i { width: 3.5px; border-radius: 1px; background: var(--label3); display: block; }
+  .bars i:nth-child(1) { height: 25%; } .bars i:nth-child(2) { height: 50%; } .bars i:nth-child(3) { height: 75%; } .bars i:nth-child(4) { height: 100%; }
+  .bars.l1 i:nth-child(-n+1), .bars.l2 i:nth-child(-n+2), .bars.l3 i:nth-child(-n+3), .bars.l4 i { background: currentColor; }
+  .bars.big { height: 26px; gap: 3px; } .bars.big i { width: 6px; border-radius: 2px; }
+  .pipeline { display: flex; gap: 3px; }
+  .pipeline span { flex: 1; height: 5px; border-radius: 3px; background: var(--fill); }
+  .pipeline span.done { background: var(--green); }
+  .pipeline span.cur { background: linear-gradient(90deg, var(--orange), rgba(245,158,11,.35)); }
+  .pl-labels { display: flex; gap: 3px; margin-top: 4px; font-size: 10px; color: var(--label3); }
+  .pl-labels span { flex: 1; text-align: center; }
+
+  /* ---------- overview ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tile { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+  .tile .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; flex: none; }
+  .tile .ic svg { width: 18px; height: 18px; }
+  .tile .v { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
+  .tile .v small { font-size: 13px; color: var(--label2); font-weight: 500; }
+  .tile .l { font-size: 11.5px; color: var(--label2); }
+  .devgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .devcard { display: flex; flex-direction: column; gap: 12px; }
+  .devcard .hd { display: flex; align-items: center; gap: 10px; }
+  .modemicon { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(160deg, #5e5ce6, #0a84ff); display: grid; place-items: center; color: #fff; flex: none; }
+  .modemicon svg { width: 19px; height: 19px; }
+  .modemicon.off { background: linear-gradient(160deg, #8e8e93, #636366); }
+  .devcard .name { font-size: 14px; font-weight: 600; }
+  .devcard .sub { font-size: 11.5px; color: var(--label2); }
+  .devcard .stats { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 8px; }
+  .stat { background: var(--fill2); border-radius: 10px; padding: 8px 10px; }
+  .stat .k { font-size: 10.5px; color: var(--label2); margin-bottom: 3px; }
+  .stat .val { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .devcard .ft { display: flex; align-items: center; gap: 8px; border-top: .5px solid var(--sep); padding-top: 10px; margin-top: -2px; }
+  .linkbtn { color: var(--accent); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+  .linkbtn svg { width: 13px; height: 13px; }
+  .hostgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .metric { padding: 11px 14px 8px; }
+  .metric .k { font-size: 11.5px; color: var(--label2); display: flex; justify-content: space-between; }
+  .metric .v { font-size: 17px; font-weight: 650; margin: 2px 0 0; }
+  .metric svg.spark { width: 100%; height: 30px; display: block; margin-top: 4px; }
+  .meter { height: 5px; border-radius: 3px; background: var(--fill); overflow: hidden; margin: 14px 0 11px; }
+  .meter b { display: block; height: 100%; border-radius: 3px; }
+  .footer { font-size: 11px; color: var(--label3); margin-top: 14px; }
+
+  /* ---------- device detail ---------- */
+  .form { max-width: 760px; margin: 0 auto; }
+  .hero { display: flex; gap: 16px; align-items: flex-start; padding: 16px; }
+  .hero .modemicon { width: 54px; height: 54px; border-radius: 14px; }
+  .hero .modemicon svg { width: 28px; height: 28px; }
+  .hero h3 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+  .hero .sub { color: var(--label2); font-size: 12px; margin-top: 2px; }
+  .hero .chips { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+  .sig { margin-left: auto; text-align: right; flex: none; }
+  .sig .bars { color: var(--green); }
+  .sig .dbm { font-size: 18px; font-weight: 650; margin-top: 4px; }
+  .sig .q { font-size: 11px; color: var(--label2); }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; border-top: .5px solid var(--sep); }
+  .ctl { display: flex; align-items: center; gap: 10px; padding: 11px 16px; }
+  .ctl + .ctl { border-left: .5px solid var(--sep); }
+  .ctl .ci { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; }
+  .ctl .ci svg { width: 15px; height: 15px; }
+  .ctl .tx { flex: 1; line-height: 1.25; }
+  .ctl .tx b { font-weight: 500; display: block; }
+  .ctl .tx span { font-size: 11px; color: var(--label2); }
+  .switch { width: 38px; height: 22px; border-radius: 11px; background: var(--fill); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .switch.on { background: var(--green); }
+  .switch.on::after { left: 18px; }
+  .switch.dis { opacity: .45; }
+  .tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
+  .tool { background: var(--group); border-radius: 12px; box-shadow: 0 0 0 .5px var(--sep); padding: 10px 6px 9px; text-align: center; font-size: 11.5px; }
+  .tool .ti { width: 30px; height: 30px; border-radius: 9px; margin: 0 auto 6px; display: grid; place-items: center; color: #fff; }
+  .tool .ti svg { width: 16px; height: 16px; }
+  .grp-h { font-size: 12px; font-weight: 600; color: var(--label2); margin: 16px 8px 6px; display: flex; align-items: center; gap: 8px; }
+  .grp { background: var(--group); border-radius: 12px; box-shadow: 0 0 0 .5px var(--sep); }
+  .row { display: flex; align-items: center; min-height: 34px; padding: 7px 14px; gap: 10px; }
+  .row + .row { border-top: .5px solid var(--sep); }
+  .row .k { flex: 1; }
+  .row .v { color: var(--label2); text-align: right; }
+  .stepper { display: flex; align-items: center; padding: 12px 14px 10px; }
+  .step { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; color: var(--label2); width: 44px; }
+  .step .b { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--label3); }
+  .step .b svg { width: 12px; height: 12px; }
+  .step.done .b { background: var(--green); color: #fff; }
+  .step.cur .b { background: rgba(245,158,11,.18); color: var(--orange); box-shadow: inset 0 0 0 1.5px var(--orange); }
+  .line { flex: 1; height: 2px; background: var(--fill); margin: 0 -6px 18px; border-radius: 1px; }
+  .line.done { background: var(--green); }
+  .banner { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; background: rgba(255,69,58,.1); color: var(--red); font-size: 12px; margin-bottom: 4px; }
+  .banner .x { margin-left: auto; color: var(--label2); }
+
+  /* ---------- SMS ---------- */
+  .split { display: flex; height: 100%; margin: 0 -20px -20px; border-top: .5px solid var(--sep); }
+  .convs { width: 320px; border-right: .5px solid var(--sep); padding: 6px 8px; overflow: hidden; flex: none; }
+  .conv { display: flex; gap: 10px; padding: 9px 10px; border-radius: 10px; align-items: flex-start; }
+  .conv.on { background: var(--accent); color: #fff; }
+  .conv.on .muted, .conv.on .time { color: rgba(255,255,255,.8); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 14px; flex: none; }
+  .avatar svg { width: 17px; height: 17px; }
+  .conv .body { flex: 1; min-width: 0; }
+  .conv .top { display: flex; align-items: baseline; gap: 6px; }
+  .conv .nm { font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv .time { font-size: 11px; color: var(--label3); }
+  .conv .msg { font-size: 12px; color: var(--label2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 1px; }
+  .conv.unread .msg { color: var(--label); }
+  .conv .meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .tag { font-size: 10px; padding: 1px 6px; border-radius: 5px; background: var(--fill); color: var(--label2); }
+  .conv.on .tag { background: rgba(255,255,255,.22); color: #fff; }
+  .count { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+  .thread { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .thread .msgs { flex: 1; padding: 10px 24px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .day { text-align: center; font-size: 11px; color: var(--label3); margin: 12px 0 8px; font-weight: 500; }
+  .bub { max-width: 64%; padding: 7px 12px; border-radius: 17px; line-height: 1.4; font-size: 13px; }
+  .bub.in { background: var(--fill); align-self: flex-start; }
+  .bub.out { background: var(--accent); color: #fff; align-self: flex-end; }
+  .bub.in + .bub.in { border-top-left-radius: 6px; }
+  .bub.out + .bub.out { border-top-right-radius: 6px; }
+  .bub .code { font-weight: 700; letter-spacing: .08em; }
+  .stamp { font-size: 10.5px; color: var(--label3); margin: 1px 4px 6px; }
+  .stamp.r { text-align: right; }
+  .composer { padding: 10px 16px 14px; }
+  .composer .via { font-size: 11px; color: var(--label3); margin: 0 0 6px 12px; display: flex; gap: 6px; align-items: center; }
+  .composer .box { display: flex; gap: 8px; align-items: center; }
+  .composer .field { flex: 1; height: 34px; border-radius: 17px; background: var(--glass); backdrop-filter: blur(20px); box-shadow: inset 0 0 0 .5px var(--glass-edge), 0 1px 6px rgba(0,0,0,.08); display: flex; align-items: center; padding: 0 14px; color: var(--label); }
+  .composer .field .cnt { margin-left: auto; font-size: 11px; color: var(--label3); }
+  .send { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: #fff; box-shadow: 0 2px 8px rgba(10,132,255,.35); }
+  .send svg { width: 16px; height: 16px; }
+
+  /* ---------- menu bar ---------- */
+  .desk { width: var(--win-w); height: 470px; border-radius: 16px; overflow: hidden; position: relative; box-shadow: var(--shadow);
+    background: linear-gradient(135deg, #3a6ff7 0%, #8a5cf6 45%, #ef7fb4 100%); }
+  .menubar { height: 26px; background: rgba(255,255,255,.28); backdrop-filter: blur(20px); display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 14px; color: #fff; font-size: 12.5px; font-weight: 500; }
+  .menubar .mb-on { background: rgba(255,255,255,.3); border-radius: 5px; padding: 1px 6px; display: inline-flex; gap: 4px; align-items: center; }
+  .menubar svg { width: 15px; height: 15px; }
+  .popover { position: absolute; top: 34px; right: 150px; width: 320px; border-radius: 16px; padding: 14px; color: var(--label);
+    background: var(--glass); backdrop-filter: blur(40px) saturate(1.8); box-shadow: inset 0 0 0 .5px var(--glass-edge), 0 18px 50px rgba(0,0,0,.3); font-size: 13px; }
+  .popover .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .popover .hd b { font-size: 14px; flex: 1; }
+  .pdev { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; background: var(--fill2); margin-bottom: 6px; }
+  .pdev .modemicon { width: 30px; height: 30px; border-radius: 8px; } .pdev .modemicon svg { width: 16px; height: 16px; }
+  .pdev .tx { flex: 1; line-height: 1.3; } .pdev .tx span { font-size: 11px; color: var(--label2); display: block; }
+  .prow { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; }
+  .prow:hover { background: var(--fill2); }
+  .prow .pi { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; color: #fff; } .prow .pi svg { width: 13px; height: 13px; }
+  .pfoot { display: flex; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: .5px solid var(--sep); }
+  .pfoot .gbtn { flex: 1; }
+  .pfoot .gbtn.icon { flex: none; width: 30px; padding: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l3.5-4.5"/><circle cx="12" cy="16" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-sim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><rect x="9" y="11" width="6" height="6" rx="1"/></symbol>
+    <symbol id="i-msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 12h8M8 15h5"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10 4a2 2 0 0 1 4 0v2h4v4h-2a2 2 0 0 0 0 4h2v4h-4v-2a2 2 0 0 0-4 0v2H6v-4h2a2 2 0 0 0 0-4H6V6h4z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9a13 13 0 0 1 18 0M6 12.5a8.5 8.5 0 0 1 12 0M9 16a4 4 0 0 1 6 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24" fill="currentColor"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-antenna" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 11v10M7 7a7 7 0 0 0 0 8M17 7a7 7 0 0 1 0 8"/><circle cx="12" cy="11" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3h4v6.1l5.3-3 2 3.4L16 12.6l5.3 3.1-2 3.4-5.3-3V22h-4v-5.9l-5.3 3-2-3.4L8 12.6 2.7 9.5l2-3.4 5.3 3z"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12 15h5"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8M6.3 6.5a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="i-cat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4l4 4h8l4-4v10a8 6 0 0 1-16 0z"/><circle cx="9" cy="13" r=".8" fill="currentColor"/><circle cx="15" cy="13" r=".8" fill="currentColor"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l10 18H2zM11 10v5h2v-5zm0 7v2h2v-2z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <div class="intro">
+    <h1>VoCat for macOS · 界面优化高保真稿</h1>
+    <p>以 macOS 26 Liquid Glass 为基准（macOS 15 降级为系统材质）。原则：设备状态优先、常用操作一步可达、不确定状态有明确解释。下面四屏对应 SwiftUI 中的 <code>OverviewView</code>、<code>DeviceDetailView</code>、<code>SMSView</code> 与 <code>MenuBarContent</code>。</p>
+  </div>
+
+  <!-- ================= 1. OVERVIEW ================= -->
+  <section class="screen">
+    <h2>1 · 概览：设备优先</h2>
+    <ul>
+      <li>顶部 4 个状态磁贴（设备在线 / VoWiFi 就绪 / 未读短信 / 数据连接），点击直达对应页面。</li>
+      <li>设备卡片提升到主机指标之上：信号强度用格数 + 质量文字，VoWiFi 就绪进度一目了然，卡片可点击进入详情，并提供“发短信”。</li>
+      <li>主机 CPU / 内存 / 磁盘 / 网络降为次要信息，卡片更紧凑。</li>
+    </ul>
+    <div class="win">
+      <aside class="sidebar" data-on="overview"></aside>
+      <div class="main">
+        <div class="toolbar">
+          <div class="titles"><span class="t">概览</span><span class="s">1/2 台设备在线 · VoWiFi 就绪 1 · 上限 5</span></div>
+          <div class="spacer"></div>
+          <span class="gbtn"><svg><use href="#i-refresh"/></svg></span>
+        </div>
+        <div class="content">
+          <div class="tiles">
+            <div class="card tile"><div class="ic" style="background:var(--green)"><svg><use href="#i-sim"/></svg></div><div><div class="v num">1<small> / 2</small></div><div class="l">设备在线</div></div></div>
+            <div class="card tile"><div class="ic" style="background:var(--accent)"><svg><use href="#i-wifi"/></svg></div><div><div class="v num">1</div><div class="l">VoWiFi 就绪</div></div></div>
+            <div class="card tile"><div class="ic" style="background:var(--orange)"><svg><use href="#i-msg"/></svg></div><div><div class="v num">3</div><div class="l">未读短信</div></div></div>
+            <div class="card tile"><div class="ic" style="background:var(--purple)"><svg><use href="#i-link"/></svg></div><div><div class="v num">1</div><div class="l">数据已连接</div></div></div>
+          </div>
+
+          <div class="sec-h">设备 <span class="more">全部设备 ›</span></div>
+          <div class="devgrid">
+            <div class="card devcard">
+              <div class="hd">
+                <div class="modemicon"><svg><use href="#i-sim"/></svg></div>
+                <div style="flex:1"><div class="name">EC20 · 英国</div><div class="sub">Quectel EC25-EUX · wwp0s20f0u3</div></div>
+                <span class="chip good"><span class="dot"></span>在线</span>
+              </div>
+              <div class="stats">
+                <div class="stat"><div class="k">信号</div><div class="val" style="color:var(--green)"><span class="bars l3"><i></i><i></i><i></i><i></i></span><span class="num" style="color:var(--label)">−87 dBm</span></div></div>
+                <div class="stat"><div class="k">运营商</div><div class="val">Vodafone UK</div></div>
+                <div class="stat"><div class="k">网络</div><div class="val">LTE FDD · B3</div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:5px"><span class="muted">VoWiFi</span><span style="color:var(--green);font-weight:600">SMS 就绪</span></div>
+                <div class="pipeline"><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span></div>
+              </div>
+              <div class="ft"><span class="linkbtn"><svg><use href="#i-msg"/></svg>发短信</span><span class="spacer"></span><span class="linkbtn">详情<svg><use href="#i-chev"/></svg></span></div>
+            </div>
+            <div class="card devcard">
+              <div class="hd">
+                <div class="modemicon off"><svg><use href="#i-sim"/></svg></div>
+                <div style="flex:1"><div class="name">ML307 · 测试卡</div><div class="sub">China Mobile ML307R · 未接入</div></div>
+                <span class="chip bad"><span class="dot"></span>离线</span>
+              </div>
+              <div class="stats">
+                <div class="stat"><div class="k">信号</div><div class="val muted">—</div></div>
+                <div class="stat"><div class="k">运营商</div><div class="val muted">—</div></div>
+                <div class="stat"><div class="k">网络</div><div class="val muted">—</div></div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--label2);background:var(--fill2);border-radius:10px;padding:9px 10px">
+                <svg width="15" height="15" style="color:var(--orange);flex:none"><use href="#i-warn"/></svg>
+                模组没有响应。检查 USB 连接，或在设备页查看日志。
+              </div>
+              <div class="ft"><span class="spacer"></span><span class="linkbtn">详情<svg><use href="#i-chev"/></svg></span></div>
+            </div>
+          </div>
+
+          <div class="sec-h">这台 Mac</div>
+          <div class="hostgrid">
+            <div class="card metric"><div class="k"><span>CPU</span><span>Apple M4</span></div><div class="v num">12%</div>
+              <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 24 L10 22 L20 25 L30 18 L40 20 L50 14 L60 19 L70 16 L80 21 L90 17 L100 19 L100 30 L0 30Z" fill="rgba(10,132,255,.15)"/><path d="M0 24 L10 22 L20 25 L30 18 L40 20 L50 14 L60 19 L70 16 L80 21 L90 17 L100 19" fill="none" stroke="var(--accent)" stroke-width="1.6"/></svg></div>
+            <div class="card metric"><div class="k"><span>内存</span><span class="num">11.2 / 16 GB</span></div><div class="v num">70%</div><div class="meter"><b style="width:70%;background:var(--purple)"></b></div></div>
+            <div class="card metric"><div class="k"><span>磁盘</span><span class="num">312 / 494 GB</span></div><div class="v num">63%</div><div class="meter"><b style="width:63%;background:var(--teal)"></b></div></div>
+            <div class="card metric"><div class="k"><span>网络</span><span class="num">↑ 120 Kbps</span></div><div class="v num">↓ 2.4 Mbps</div>
+              <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="M0 26 L10 25 L20 20 L30 24 L40 12 L50 22 L60 25 L70 9 L80 18 L90 23 L100 15 L100 30 L0 30Z" fill="rgba(48,177,88,.15)"/><path d="M0 26 L10 25 L20 20 L30 24 L40 12 L50 22 L60 25 L70 9 L80 18 L90 23 L100 15" fill="none" stroke="var(--green)" stroke-width="1.6"/></svg></div>
+          </div>
+          <div class="footer">VoCat 0.4.0 · darwin/arm64 · 已运行 3 天 4 小时</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 2. DEVICE DETAIL ================= -->
+  <section class="screen">
+    <h2>2 · 设备详情：状态头卡 + 工具磁贴</h2>
+    <ul>
+      <li>顶部头卡汇总身份、状态徽章和大号信号读数；飞行模式与 VoWiFi 开关从工具栏移入头卡并附带说明（禁用时说明原因）。</li>
+      <li>原先藏在页面底部的 6 个工具改为头卡下方的磁贴，一步可达。</li>
+      <li>VoWiFi 就绪改为连线式步骤条，当前卡住的阶段用橙色标出；操作错误以可关闭的横幅显示。</li>
+    </ul>
+    <div class="win">
+      <aside class="sidebar" data-on="devices"></aside>
+      <div class="main">
+        <div class="toolbar">
+          <span class="gbtn back"><svg><use href="#i-back"/></svg></span>
+          <div class="titles"><span class="t">EC20 · 英国</span><span class="s">在线 · 蜂窝已注册</span></div>
+          <div class="spacer"></div>
+          <span class="gbtn"><svg><use href="#i-msg"/></svg>发短信</span>
+          <span class="gbtn"><svg><use href="#i-refresh"/></svg></span>
+        </div>
+        <div class="content" style="overflow:hidden">
+          <div class="form">
+            <div class="banner"><svg width="15" height="15"><use href="#i-warn"/></svg>切换 VoWiFi 失败：模组正忙，请稍后重试。<span class="x">✕</span></div>
+            <div class="grp" style="overflow:hidden">
+              <div class="hero">
+                <div class="modemicon"><svg><use href="#i-sim"/></svg></div>
+                <div>
+                  <h3>EC20 · 英国</h3>
+                  <div class="sub">Quectel EC25-EUX · 固件 EC25EUXGAR08A15M1G</div>
+                  <div class="chips"><span class="chip good"><span class="dot"></span>在线</span><span class="chip good">蜂窝已注册</span><span class="chip info"><svg width="12" height="12"><use href="#i-wifi"/></svg>VoWiFi · SMS 就绪</span></div>
+                </div>
+                <div class="sig">
+                  <span class="bars big l3"><i></i><i></i><i></i><i></i></span>
+                  <div class="dbm num">−87 dBm</div>
+                  <div class="q">信号良好 · Vodafone UK</div>
+                </div>
+              </div>
+              <div class="controls">
+                <div class="ctl"><div class="ci" style="background:var(--orange)"><svg><use href="#i-plane"/></svg></div><div class="tx"><b>飞行模式</b><span>VoWiFi 开启时保持开启</span></div><div class="switch on dis"></div></div>
+                <div class="ctl"><div class="ci" style="background:var(--accent)"><svg><use href="#i-wifi"/></svg></div><div class="tx"><b>VoWiFi</b><span>经 Wi-Fi 收发短信</span></div><div class="switch on"></div></div>
+              </div>
+            </div>
+
+            <div class="tools">
+              <div class="tool"><div class="ti" style="background:#8e8e93"><svg><use href="#i-sliders"/></svg></div>设备配置</div>
+              <div class="tool"><div class="ti" style="background:var(--green)"><svg><use href="#i-antenna"/></svg></div>网络与运营商</div>
+              <div class="tool"><div class="ti" style="background:var(--orange)"><svg><use href="#i-sim"/></svg></div>SIM 卡设置</div>
+              <div class="tool"><div class="ti" style="background:var(--red)"><svg><use href="#i-star"/></svg></div>E911 地址</div>
+              <div class="tool"><div class="ti" style="background:#3a3a3c"><svg><use href="#i-term"/></svg></div>AT 控制台</div>
+              <div class="tool"><div class="ti" style="background:var(--purple)"><svg><use href="#i-hash"/></svg></div>USSD</div>
+            </div>
+
+            <div class="grp-h">VoWiFi</div>
+            <div class="grp">
+              <div class="stepper">
+                <div class="step done"><div class="b"><svg><use href="#i-check"/></svg></div>SIM</div><div class="line done"></div>
+                <div class="step done"><div class="b"><svg><use href="#i-check"/></svg></div>接入</div><div class="line done"></div>
+                <div class="step done"><div class="b"><svg><use href="#i-check"/></svg></div>隧道</div><div class="line done"></div>
+                <div class="step done"><div class="b"><svg><use href="#i-check"/></svg></div>IMS</div><div class="line done"></div>
+                <div class="step done"><div class="b"><svg><use href="#i-check"/></svg></div>SMS</div>
+              </div>
+              <div class="row"><span class="k">ePDG</span><span class="v mono">epdg.epc.mnc015.mcc234.pub.3gppnetwork.org</span></div>
+              <div class="row"><span class="k">连接方式</span><span class="v">直连</span></div>
+            </div>
+
+            <div class="grp-h">蜂窝网络</div>
+            <div class="grp">
+              <div class="row"><span class="k">网络制式</span><span class="v">LTE FDD</span></div>
+              <div class="row"><span class="k">频段</span><span class="v">B3 · EARFCN 1300</span></div>
+              <div class="row"><span class="k">RSRP / RSRQ / SINR</span><span class="v num">−98 dBm / −11 dB / 9 dB</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 3. SMS ================= -->
+  <section class="screen">
+    <h2>3 · 短信：会话可辨识、线程有时间分组</h2>
+    <ul>
+      <li>会话行加入头像（联系人首字 / 号码图标，按号码哈希着色）、未读计数徽章与设备标签。</li>
+      <li>线程按日期分段，相邻同向气泡合并圆角；只在每段末尾显示时间和送达状态，减少噪音。</li>
+      <li>输入框显示发送设备和分段计数（如“37/70 · 1 段”），发送键常驻。</li>
+    </ul>
+    <div class="win">
+      <aside class="sidebar" data-on="sms"></aside>
+      <div class="main">
+        <div class="toolbar">
+          <div class="titles"><span class="t">短信</span><span class="s">3 条未读</span></div>
+          <div class="spacer"></div>
+          <span class="gbtn search">⌕ 搜索号码或内容</span>
+          <span class="gbtn-group"><span class="gbtn"><svg><use href="#i-pencil"/></svg></span><span class="gbtn"><svg><use href="#i-trash"/></svg></span></span>
+        </div>
+        <div class="content">
+          <div class="split">
+            <div class="convs">
+              <div class="conv on unread">
+                <div class="avatar" style="background:linear-gradient(160deg,#ff9f0a,#ff6b00)">V</div>
+                <div class="body"><div class="top"><span class="nm">Vodafone</span><span class="time">10:42</span></div>
+                  <div class="msg">Your Vodafone verification code is 482913. Do not share it with anyone.</div>
+                  <div class="meta"><span class="tag">EC20 · 英国</span></div></div>
+              </div>
+              <div class="conv unread">
+                <div class="avatar" style="background:linear-gradient(160deg,#30d158,#1f9d48)"><svg><use href="#i-person"/></svg></div>
+                <div class="body"><div class="top"><span class="nm">+44 7700 900123</span><span class="time">昨天</span></div>
+                  <div class="msg">Hi! Just checking the delivery for tomorrow — still on for 9am?</div>
+                  <div class="meta"><span class="tag">EC20 · 英国</span><span class="count">2</span></div></div>
+              </div>
+              <div class="conv">
+                <div class="avatar" style="background:linear-gradient(160deg,#5e5ce6,#3634a3)">G</div>
+                <div class="body"><div class="top"><span class="nm">Google</span><span class="time">周一</span></div>
+                  <div class="msg">G-718204 is your Google verification code.</div>
+                  <div class="meta"><span class="tag">ML307 · 测试卡</span></div></div>
+              </div>
+              <div class="conv">
+                <div class="avatar" style="background:linear-gradient(160deg,#64d2ff,#0a84ff)"><svg><use href="#i-person"/></svg></div>
+                <div class="body"><div class="top"><span class="nm">+44 7911 123456</span><span class="time">12月8日</span></div>
+                  <div class="msg">好的，收到。</div>
+                  <div class="meta"><span class="tag">EC20 · 英国</span></div></div>
+              </div>
+            </div>
+            <div class="thread">
+              <div class="msgs">
+                <div class="day">昨天 18:20</div>
+                <div class="bub in">Please confirm your number to continue.</div>
+                <div class="stamp">18:20</div>
+                <div class="bub out">Confirmed, thanks.</div>
+                <div class="stamp r">18:21 · 已送达</div>
+                <div class="day">今天 10:42</div>
+                <div class="bub in">Your Vodafone verification code is <span class="code">482913</span>.</div>
+                <div class="bub in">Do not share it with anyone. Vodafone will never ask for this code.</div>
+                <div class="stamp">10:42</div>
+              </div>
+              <div class="composer">
+                <div class="via"><svg width="12" height="12"><use href="#i-sim"/></svg>通过 EC20 · 英国 发送 · 本机 +44 77••••••89</div>
+                <div class="box">
+                  <div class="field">好的，谢谢<span class="cnt num">5/70 · 1 段</span></div>
+                  <div class="send"><svg><use href="#i-up"/></svg></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 4. MENU BAR ================= -->
+  <section class="screen">
+    <h2>4 · 菜单栏：随手可用</h2>
+    <ul>
+      <li>每台设备显示信号格、运营商和 VoWiFi 阶段；未读短信直接列出并可点开。</li>
+      <li>底部保留“打开 VoCat”主按钮，新增“新短信”，“退出”收为图标按钮以免误点。</li>
+    </ul>
+    <div class="desk">
+      <div class="menubar">
+        <span class="mb-on"><svg><use href="#i-cat"/></svg>3</span>
+        <span>Wi-Fi</span><span>12月16日 周三 10:43</span>
+      </div>
+      <div class="popover">
+        <div class="hd"><b>VoCat</b><span class="chip good"><span class="dot"></span>已连接</span></div>
+        <div class="pdev">
+          <div class="modemicon"><svg><use href="#i-sim"/></svg></div>
+          <div class="tx">EC20 · 英国<span>Vodafone UK · LTE · VoWiFi SMS 就绪</span></div>
+          <span class="bars l3" style="color:var(--green)"><i></i><i></i><i></i><i></i></span>
+        </div>
+        <div class="pdev">
+          <div class="modemicon off"><svg><use href="#i-sim"/></svg></div>
+          <div class="tx">ML307 · 测试卡<span style="color:var(--red)">离线</span></div>
+          <span class="bars" style="color:var(--label3)"><i></i><i></i><i></i><i></i></span>
+        </div>
+        <div class="prow"><div class="pi" style="background:var(--orange)"><svg><use href="#i-msg"/></svg></div><div style="flex:1">3 条未读短信<div class="muted" style="font-size:11px">Vodafone：Your Vodafone verification code…</div></div><svg width="12" height="12" class="muted"><use href="#i-chev"/></svg></div>
+        <div class="pfoot">
+          <span class="gbtn prominent">打开 VoCat</span>
+          <span class="gbtn"><svg><use href="#i-pencil"/></svg>新短信</span>
+          <span class="gbtn icon" title="退出"><svg><use href="#i-power"/></svg></span>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const items = [
+    ["监控", [["overview", "概览", "i-gauge"], ["devices", "设备", "i-sim"], ["sms", "短信", "i-msg", 3]]],
+    ["网络", [["tasks", "自动任务", "i-clock"], ["proxy", "代理", "i-net"], ["export", "导出代理", "i-share"]]],
+    ["系统", [["logs", "日志", "i-list"], ["ext", "扩展", "i-puzzle"], ["settings", "设置", "i-gear"]]],
+  ];
+  for (const sb of document.querySelectorAll(".sidebar")) {
+    let html = '<div class="lights"><i></i><i></i><i></i></div>';
+    for (const [title, list] of items) {
+      html += `<div class="sb-sec">${title}</div>`;
+      for (const [id, name, icon, badge] of list) {
+        html += `<div class="sb-item${sb.dataset.on === id ? " on" : ""}"><svg><use href="#${icon}"/></svg>${name}${badge ? `<span class="badge">${badge}</span>` : ""}</div>`;
+      }
+    }
+    sb.innerHTML = html;
+  }
+  // Fit the 1120 px windows into narrow viewports (e.g. an embedded preview).
+  const fit = () => {
+    const scale = Math.min(1, (document.documentElement.clientWidth - 16) / 1120);
+    document.querySelector(".page").style.zoom = scale;
+  };
+  addEventListener("resize", fit);
+  fit();
+</script>
+</body>
+</html>

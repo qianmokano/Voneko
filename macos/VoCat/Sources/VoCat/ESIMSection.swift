@@ -55,7 +55,7 @@ struct ESIMSection: View {
             }
         }
         if let error {
-            Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            Banner(message: error)
         }
         if let overview {
             if overview.available == false {
@@ -93,7 +93,7 @@ struct ESIMSection: View {
             error = nil
         } catch is CancellationError {
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -104,7 +104,7 @@ struct ESIMSection: View {
             try await model.client.switchESIMProfile(deviceID: device.id, iccid: profile.iccid, aidHex: card.aidHex)
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
         await load()
         await model.refreshDevices()
@@ -119,8 +119,7 @@ private struct ProfileRow: View {
     var body: some View {
         LabeledContent {
             if profile.isEnabled {
-                Label("已启用", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                StatusChip(title: "已启用", status: .good)
             } else {
                 Button("启用", action: enable)
                     .disabled(busy)

@@ -1,42 +1,107 @@
 import SwiftUI
 import VoCatKit
 
-/// Links at the bottom of the device detail.
-struct DeviceToolsSection: View {
+/// Shortcuts to the per-device tools, shown under the device header.
+struct DeviceToolGrid: View {
+    let open: (DeviceTool) -> Void
+
+    var body: some View {
+        // Buttons, not NavigationLinks: inside a grouped Form every link would
+        // get its own row chevron.
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+            ForEach(DeviceTool.allCases) { tool in
+                Button {
+                    open(tool)
+                } label: {
+                    ToolTile(tool: tool)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+enum DeviceTool: CaseIterable, Identifiable, Hashable {
+    case configuration, radio, card, e911, at, ussd
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .configuration: "设备配置"
+        case .radio: "网络与运营商"
+        case .card: "SIM 卡设置"
+        case .e911: "E911 紧急地址"
+        case .at: "AT 控制台"
+        case .ussd: "USSD"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .configuration: "slider.horizontal.3"
+        case .radio: "antenna.radiowaves.left.and.right"
+        case .card: "simcard"
+        case .e911: "staroflife.fill"
+        case .at: "terminal"
+        case .ussd: "number"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .configuration: .gray
+        case .radio: .green
+        case .card: .orange
+        case .e911: .red
+        case .at: Color(white: 0.3)
+        case .ussd: .purple
+        }
+    }
+
+    @MainActor @ViewBuilder
+    func destination(_ device: Device) -> some View {
+        switch self {
+        case .configuration: DeviceConfigView(device: device)
+        case .radio: RadioView(device: device)
+        case .card: CardSettingsView(device: device)
+        case .e911: E911View(device: device)
+        case .at: ATConsoleView(device: device)
+        case .ussd: USSDView(device: device)
+        }
+    }
+}
+
+private struct ToolTile: View {
+    let tool: DeviceTool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            IconTile(systemImage: tool.systemImage, color: tool.color, size: 30)
+            Text(tool.title)
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 4)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Rectangle())
+        .modifier(HoverHighlight(cornerRadius: 10))
+    }
+}
+
+/// Above a console's input: why it is disabled while the modem is unplugged.
+private struct MissingDeviceNote: View {
     let device: Device
 
     var body: some View {
-        Section("工具") {
-            NavigationLink {
-                DeviceConfigView(device: device)
-            } label: {
-                Label("设备配置", systemImage: "slider.horizontal.3")
-            }
-            NavigationLink {
-                RadioView(device: device)
-            } label: {
-                Label("网络与运营商", systemImage: "antenna.radiowaves.left.and.right")
-            }
-            NavigationLink {
-                CardSettingsView(device: device)
-            } label: {
-                Label("SIM 卡设置", systemImage: "simcard")
-            }
-            NavigationLink {
-                E911View(device: device)
-            } label: {
-                Label("E911 紧急地址", systemImage: "staroflife")
-            }
-            NavigationLink {
-                ATConsoleView(device: device)
-            } label: {
-                Label("AT 控制台", systemImage: "terminal")
-            }
-            NavigationLink {
-                USSDView(device: device)
-            } label: {
-                Label("USSD", systemImage: "number.square")
-            }
+        if device.isMissing {
+            Label("模组未连接，暂时不能发送。", systemImage: "cable.connector")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -85,6 +150,7 @@ struct ATConsoleView: View {
                 }
             }
 
+            MissingDeviceNote(device: device)
             HStack(spacing: 8) {
                 TextField("AT 命令", text: $command, prompt: Text("AT+CSQ"))
                     .textFieldStyle(.plain)
@@ -94,13 +160,13 @@ struct ATConsoleView: View {
                     .onSubmit { run(command) }
                     .onKeyPress(.upArrow) { recall(-1) }
                     .onKeyPress(.downArrow) { recall(1) }
-                    .disabled(running)
+                    .disabled(running || device.isMissing)
                 if running {
                     ProgressView().controlSize(.small)
                 }
                 Button("发送") { run(command) }
                     .vocatButton(prominent: true)
-                    .disabled(running || command.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(running || device.isMissing || command.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(10)
             .vocatGlass(cornerRadius: 20)
@@ -149,7 +215,7 @@ struct ATConsoleView: View {
                 unsafeCommand = text
                 return
             } catch {
-                entry.error = error.localizedDescription
+                entry.error = error.userMessage
             }
             entries.append(entry)
         }
@@ -247,6 +313,7 @@ struct USSDView: View {
                 }
             }
 
+            MissingDeviceNote(device: device)
             HStack(spacing: 8) {
                 TextField(sessionID == nil ? "USSD 代码" : "回复", text: $input, prompt: Text(sessionID == nil ? "*100#" : "1"))
                     .textFieldStyle(.plain)
@@ -254,7 +321,7 @@ struct USSDView: View {
                     .autocorrectionDisabled()
                     .focused($focused)
                     .onSubmit(submit)
-                    .disabled(waiting)
+                    .disabled(waiting || device.isMissing)
                 if waiting {
                     ProgressView().controlSize(.small)
                 }
@@ -265,7 +332,7 @@ struct USSDView: View {
                 }
                 Button(sessionID == nil ? "拨打" : "回复", action: submit)
                     .vocatButton(prominent: true)
-                    .disabled(waiting || input.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(waiting || device.isMissing || input.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(10)
             .vocatGlass(cornerRadius: 20)
@@ -318,7 +385,7 @@ struct USSDView: View {
                 ))
                 sessionID = reply.awaitingInput ? reply.sessionId : nil
             } catch {
-                exchanges.append(USSDExchange(role: .failure, text: error.localizedDescription))
+                exchanges.append(USSDExchange(role: .failure, text: error.userMessage))
                 sessionID = nil
             }
         }
@@ -331,7 +398,7 @@ struct USSDView: View {
             try await model.client.cancelUSSD(deviceID: device.id, sessionID: id)
             exchanges.append(USSDExchange(role: .failure, text: String(localized: "会话已结束")))
         } catch {
-            exchanges.append(USSDExchange(role: .failure, text: error.localizedDescription))
+            exchanges.append(USSDExchange(role: .failure, text: error.userMessage))
         }
     }
 }
@@ -348,7 +415,7 @@ private struct USSDBubble: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .foregroundStyle(foreground)
-                .background(background, in: .rect(cornerRadius: 14))
+                .background(background, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             if exchange.role != .user { Spacer(minLength: 60) }
         }
     }
@@ -361,11 +428,11 @@ private struct USSDBubble: View {
         }
     }
 
-    private var background: Color {
+    private var background: AnyShapeStyle {
         switch exchange.role {
-        case .user: .accentColor
-        case .network: Color(nsColor: .controlBackgroundColor)
-        case .failure: .clear
+        case .user: AnyShapeStyle(Color.accentColor)
+        case .network: AnyShapeStyle(.fill.secondary)
+        case .failure: AnyShapeStyle(.clear)
         }
     }
 }

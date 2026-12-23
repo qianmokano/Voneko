@@ -26,7 +26,6 @@ final class AppModel {
     private(set) var connection: ConnectionState = .connecting
     private(set) var devices: [Device] = []
     private(set) var deviceLimit: Int?
-    private(set) var dashboardDevices: [DashboardDevice] = []
     private(set) var host: DashboardHost?
     private(set) var system: SystemInfo?
     private(set) var cpuHistory: [Sample] = []
@@ -40,6 +39,12 @@ final class AppModel {
     var lastActionError: String?
     /// A conversation to show, set when the user clicks an SMS notification.
     var openSMSContact: String?
+    /// A sidebar page to switch to, set from the overview and the menu bar.
+    var openSection: SidebarItem?
+    /// A device whose detail to show; the devices page picks it up.
+    var openDevice: Device.ID?
+    /// Ask the SMS page to open its compose sheet.
+    var composeSMS = false
     /// Opens the main window; set by a view that has openWindow.
     var openMainWindow: (() -> Void)?
 
@@ -70,14 +75,6 @@ final class AppModel {
             deviceLimit = response.deviceLimit
             connection = .online
             if system == nil { system = try? await client.systemInfo() }
-        } catch {
-            record(error)
-        }
-    }
-
-    func refreshDashboard() async {
-        do {
-            dashboardDevices = try await client.dashboardDevices()
         } catch {
             record(error)
         }
@@ -135,7 +132,7 @@ final class AppModel {
             lastActionError = nil
             await refreshDevices()
         } catch {
-            lastActionError = error.localizedDescription
+            lastActionError = error.userMessage
         }
     }
 
@@ -146,7 +143,7 @@ final class AppModel {
         } catch VoCatError.api(_, "vowifi_owns_airplane_mode", _) {
             lastActionError = String(localized: "VoWiFi 开启时飞行模式保持开启。请先关闭 VoWiFi。")
         } catch {
-            lastActionError = error.localizedDescription
+            lastActionError = error.userMessage
         }
         await refreshDevices()
     }
@@ -167,7 +164,7 @@ final class AppModel {
         case VoCatError.daemonUnavailable:
             connection = .daemonStopped
         default:
-            connection = .failed(error.localizedDescription)
+            connection = .failed(error.userMessage)
         }
     }
 }
