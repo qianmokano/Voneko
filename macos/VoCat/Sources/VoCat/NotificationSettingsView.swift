@@ -99,6 +99,7 @@ enum SecretMask {
 
 struct NotificationSettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(SettingsDrafts.self) private var drafts
     @State private var stored: [String: NotificationDocument] = [:]
     @State private var selection: NotificationChannel = NotificationChannel.all[0]
     @State private var loadError: String?
@@ -126,10 +127,16 @@ struct NotificationSettingsView: View {
                 if let loadError {
                     ContentUnavailableView("无法读取通知设置", systemImage: "exclamationmark.triangle", description: Text(loadError))
                 } else if let document = stored[selection.id] {
-                    ChannelEditor(channel: selection, original: document) { updated in
+                    let channel = selection
+                    ChannelEditor(draft: Binding(
+                        get: { drafts.channels[channel.id] ?? ChannelDraft(channel: channel, original: document) },
+                        set: { drafts.channels[channel.id] = $0 }
+                    )) { updated in
+                        // The daemon returns the stored (re-masked) documents.
                         stored = updated
+                        drafts.channels[channel.id] = nil
                     }
-                    .id(selection.id)
+                    .id(channel.id)
                 } else {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -139,6 +146,8 @@ struct NotificationSettingsView: View {
         .task {
             do {
                 stored = try await model.client.notificationSettings()
+                // Untouched channels follow the daemon; unsaved edits are kept.
+                drafts.channels = drafts.channels.filter { $0.value.dirty }
                 loadError = nil
             } catch {
                 loadError = error.userMessage
@@ -147,114 +156,31 @@ struct NotificationSettingsView: View {
     }
 }
 
-private struct ChannelEditor: View {
-    @Environment(AppModel.self) private var model
+/// Unsaved edits of one channel.
+///
+/// Text fields edit `texts`; on save only fields whose text changed are
+/// written into the document, so untouched masked secrets and fields this
+/// UI does not show (Bark URL scopes) go back exactly as received.
+struct ChannelDraft: Equatable {
     let channel: NotificationChannel
+    /// The stored document the edits started from.
     let original: NotificationDocument
-    let onSaved: ([String: NotificationDocument]) -> Void
+    var document: NotificationDocument
+    var texts: [String: String]
 
-    @State private var draft: NotificationDocument = [:]
-    @State private var texts: [String: String] = [:]
-    @State private var saving = false
-    @State private var testing = false
-    @State private var status: (text: String, failed: Bool)?
-
-    var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 12) {
-                    IconTile(systemImage: channel.systemImage, color: draft["enabled"] == .bool(true) ? channel.color : .gray, size: 30)
-                    Toggle("启用 \(String(localized: channel.title))", isOn: boolBinding("enabled")).fontWeight(.medium)
-                }
-            }
-            Section("配置") {
-                ForEach(channel.fields) { field in
-                    editor(for: field)
-                }
-            }
-            DeviceScopeSection(scope: deviceScope)
-            Section {
-                HStack {
-                    if let status {
-                        Banner(message: status.text, status: status.failed ? .bad : .good)
-                    } else if dirty {
-                        Text("有未保存的更改").foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if channel.testable {
-                        Button(testing ? "正在发送…" : "发送测试") { Task { await test() } }
-                            .vocatButton()
-                            .disabled(testing)
-                    }
-                    if dirty || saving {
-                        Button(saving ? "正在保存…" : "保存") { Task { await save() } }
-                            .vocatButton(prominent: true)
-                            .disabled(saving || !dirty)
-                            .keyboardShortcut("s")
-                    }
-                }
-                .font(.callout)
-            }
-        }
-        .formStyle(.grouped)
-        .onAppear(perform: reset)
-        // After a save the daemon returns the stored (re-masked) document.
-        .onChange(of: original) { loadFields() }
-    }
-
-    private var dirty: Bool { composed() != original }
-
-    @ViewBuilder
-    private func editor(for field: NotificationChannel.Field) -> some View {
-        switch field.kind {
-        case .text(let prompt):
-            TextField(String(localized: field.label), text: textBinding(field), prompt: prompt.isEmpty ? nil : Text(verbatim: prompt))
-        case .integer:
-            TextField(String(localized: field.label), text: textBinding(field))
-        case .secret:
-            SecureField(String(localized: field.label), text: textBinding(field), prompt: Text(isStoredSecret(field) ? "已保存，留空则不修改" : ""))
-        case .toggle:
-            Toggle(String(localized: field.label), isOn: boolBinding(field.key))
-        case .list, .headers, .multiline:
-            LabeledContent(String(localized: field.label)) {
-                TextEditor(text: textBinding(field))
-                    .font(.system(.callout, design: .monospaced))
-                    .frame(minHeight: field.kind == .multiline ? 90 : 54)
-                    .modifier(EditorField())
-            }
-        case .secretList:
-            LabeledContent(String(localized: field.label)) {
-                if isStoredSecret(field) && texts[field.key, default: ""].isEmpty {
-                    Text("已保存 \(storedCount(field)) 个，留空则不修改").foregroundStyle(.secondary)
-                }
-                TextEditor(text: textBinding(field))
-                    .font(.system(.callout, design: .monospaced))
-                    .frame(minHeight: 54)
-                    .modifier(EditorField())
-            }
-        }
-    }
-
-    // MARK: Editing model
-    //
-    // Text fields edit `texts`; on save only fields whose text changed are
-    // written into the document, so untouched masked secrets and fields this
-    // UI does not show (Bark URL scopes) go back exactly as received.
-
-    private func reset() {
-        loadFields()
-        status = nil
-    }
-
-    private func loadFields() {
-        draft = original
+    init(channel: NotificationChannel, original: NotificationDocument) {
+        self.channel = channel
+        self.original = original
+        document = original
         texts = [:]
         for field in channel.fields {
-            texts[field.key] = displayText(field, original[field.key])
+            texts[field.key] = Self.displayText(field, original[field.key])
         }
     }
 
-    private func displayText(_ field: NotificationChannel.Field, _ value: JSONValue?) -> String {
+    var dirty: Bool { composed() != original }
+
+    private static func displayText(_ field: NotificationChannel.Field, _ value: JSONValue?) -> String {
         switch (field.kind, value) {
         case (.secret, .string(let text)) where text == SecretMask.value: ""
         case (.secretList, _): ""
@@ -267,11 +193,11 @@ private struct ChannelEditor: View {
         }
     }
 
-    private func composed() -> NotificationDocument {
-        var document = draft
+    func composed() -> NotificationDocument {
+        var document = document
         for field in channel.fields {
             let text = texts[field.key, default: ""]
-            guard text != displayText(field, original[field.key]) else { continue }
+            guard text != Self.displayText(field, original[field.key]) else { continue }
             let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             switch field.kind {
             case .text, .secret, .multiline:
@@ -295,7 +221,7 @@ private struct ChannelEditor: View {
         return document
     }
 
-    private func isStoredSecret(_ field: NotificationChannel.Field) -> Bool {
+    func isStoredSecret(_ field: NotificationChannel.Field) -> Bool {
         switch original[field.key] {
         case .string(let text): text == SecretMask.value
         case .array(let items): !items.isEmpty
@@ -303,29 +229,129 @@ private struct ChannelEditor: View {
         }
     }
 
-    private func storedCount(_ field: NotificationChannel.Field) -> Int {
+    func storedCount(_ field: NotificationChannel.Field) -> Int {
         if case .array(let items) = original[field.key] { return items.count }
         return 0
     }
+}
+
+private struct ChannelEditor: View {
+    @Environment(AppModel.self) private var model
+    @Binding var draft: ChannelDraft
+    let onSaved: ([String: NotificationDocument]) -> Void
+
+    @State private var saving = false
+    @State private var testing = false
+    @State private var status: (text: String, failed: Bool)?
+
+    private var channel: NotificationChannel { draft.channel }
+
+    var body: some View {
+        let dirty = draft.dirty
+        Form {
+            Section {
+                HStack(spacing: 12) {
+                    IconTile(systemImage: channel.systemImage, color: draft.document["enabled"] == .bool(true) ? channel.color : .gray, size: 30)
+                    Toggle("启用 \(String(localized: channel.title))", isOn: boolBinding("enabled")).fontWeight(.medium)
+                }
+            }
+            Section("配置") {
+                ForEach(channel.fields) { field in
+                    editor(for: field)
+                }
+            }
+            DeviceScopeSection(scope: deviceScope)
+            Section {
+                HStack {
+                    if let status {
+                        Banner(message: status.text, status: status.failed ? .bad : .good)
+                    } else if dirty {
+                        Text("有未保存的更改").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if channel.testable {
+                        Button(testing ? "正在发送…" : "发送测试") { Task { await test() } }
+                            .vocatButton()
+                            .disabled(testing)
+                    }
+                    if dirty || saving {
+                        Button("还原") {
+                            draft = ChannelDraft(channel: channel, original: draft.original)
+                            status = nil
+                        }
+                        .vocatButton()
+                        .disabled(saving)
+                        Button(saving ? "正在保存…" : "保存") { Task { await save() } }
+                            .vocatButton(prominent: true)
+                            .disabled(saving || !dirty)
+                            .keyboardShortcut("s")
+                    }
+                }
+                .font(.callout)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    private func editor(for field: NotificationChannel.Field) -> some View {
+        switch field.kind {
+        case .text(let prompt):
+            TextField(String(localized: field.label), text: textBinding(field), prompt: prompt.isEmpty ? nil : Text(verbatim: prompt))
+        case .integer:
+            TextField(String(localized: field.label), text: textBinding(field))
+        case .secret:
+            SecureField(String(localized: field.label), text: textBinding(field), prompt: Text(draft.isStoredSecret(field) ? "已保存，留空则不修改" : ""))
+        case .toggle:
+            Toggle(String(localized: field.label), isOn: boolBinding(field.key))
+        case .list, .headers, .multiline:
+            LabeledContent(String(localized: field.label)) {
+                TextEditor(text: textBinding(field))
+                    .font(.system(.callout, design: .monospaced))
+                    .frame(minHeight: field.kind == .multiline ? 90 : 54)
+                    .modifier(EditorField())
+            }
+        case .secretList:
+            LabeledContent(String(localized: field.label)) {
+                if draft.isStoredSecret(field) && draft.texts[field.key, default: ""].isEmpty {
+                    Text("已保存 \(draft.storedCount(field)) 个，留空则不修改").foregroundStyle(.secondary)
+                }
+                TextEditor(text: textBinding(field))
+                    .font(.system(.callout, design: .monospaced))
+                    .frame(minHeight: 54)
+                    .modifier(EditorField())
+            }
+        }
+    }
+
+    // Edits clear `status`, which was about the previous contents.
+
+    private func edit(_ change: (inout ChannelDraft) -> Void) {
+        var edited = draft
+        change(&edited)
+        guard edited != draft else { return }
+        draft = edited
+        status = nil
+    }
 
     private func textBinding(_ field: NotificationChannel.Field) -> Binding<String> {
-        Binding(get: { texts[field.key, default: ""] }, set: { texts[field.key] = $0 })
+        Binding(get: { draft.texts[field.key, default: ""] }, set: { text in edit { $0.texts[field.key] = text } })
     }
 
     private func boolBinding(_ key: String) -> Binding<Bool> {
         Binding(
-            get: { draft[key] == .bool(true) },
-            set: { draft[key] = .bool($0) }
+            get: { draft.document[key] == .bool(true) },
+            set: { on in edit { $0.document[key] = .bool(on) } }
         )
     }
 
     private var deviceScope: Binding<[String]?> {
         Binding(
             get: {
-                guard case .array(let items) = draft["device_ids"] else { return nil }
+                guard case .array(let items) = draft.document["device_ids"] else { return nil }
                 return items.compactMap { if case .string(let id) = $0 { id } else { nil } }
             },
-            set: { ids in draft["device_ids"] = ids.map { .array($0.map(JSONValue.string)) } ?? .null }
+            set: { ids in edit { $0.document["device_ids"] = ids.map { .array($0.map(JSONValue.string)) } ?? .null } }
         )
     }
 
@@ -333,7 +359,7 @@ private struct ChannelEditor: View {
         saving = true
         defer { saving = false }
         do {
-            onSaved(try await model.client.saveNotification(channel: channel.id, composed()))
+            onSaved(try await model.client.saveNotification(channel: channel.id, draft.composed()))
             status = (String(localized: "已保存"), false)
         } catch {
             status = (error.userMessage, true)
@@ -344,7 +370,7 @@ private struct ChannelEditor: View {
         testing = true
         defer { testing = false }
         do {
-            try await model.client.testNotification(channel: channel.id, composed())
+            try await model.client.testNotification(channel: channel.id, draft.composed())
             status = (String(localized: "测试消息已发送"), false)
         } catch {
             status = (error.userMessage, true)

@@ -70,6 +70,8 @@ struct AutomaticTasksView: View {
     @State private var tasks: [AutomaticTask] = []
     @State private var runs: [AutomaticTaskRun] = []
     @State private var error: String?
+    /// From `reload()`; `error` is from actions.
+    @State private var loadError: String?
     @State private var editing: AutomaticTask?
     @State private var confirmDelete: AutomaticTask?
     @Binding var path: NavigationPath
@@ -78,6 +80,8 @@ struct AutomaticTasksView: View {
         List {
             if let error {
                 Banner(message: error) { self.error = nil }
+            } else if let loadError {
+                Banner(message: loadError) { self.loadError = nil }
             }
             ForEach(tasks) { task in
                 NavigationLink(value: task.id) {
@@ -100,7 +104,7 @@ struct AutomaticTasksView: View {
             Button("删除", role: .destructive) { Task { await delete(task) } }
         }
         .overlay {
-            if tasks.isEmpty && error == nil {
+            if tasks.isEmpty && error == nil && loadError == nil {
                 ContentUnavailableView {
                     Label("没有自动任务", systemImage: "clock.arrow.2.circlepath")
                 } description: {
@@ -168,9 +172,9 @@ struct AutomaticTasksView: View {
         do {
             tasks = try await model.client.automaticTasks().sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             runs = try await model.client.automaticTaskRuns(limit: 100).runs ?? []
-            error = nil
+            loadError = nil
         } catch {
-            self.error = error.userMessage
+            loadError = error.userMessage
         }
     }
 

@@ -9,6 +9,8 @@ struct ESIMSection: View {
     @State private var overview: ESIMOverview?
     @State private var loading = false
     @State private var error: String?
+    /// From `load()`; `error` is from actions.
+    @State private var loadError: String?
     @State private var pending: (card: ESIMCard, profile: ESIMProfile)?
     @State private var switching: String?
 
@@ -55,7 +57,9 @@ struct ESIMSection: View {
             }
         }
         if let error {
-            Banner(message: error)
+            Banner(message: error) { self.error = nil }
+        } else if let loadError {
+            Banner(message: loadError)
         }
         if let overview {
             if overview.available == false {
@@ -80,7 +84,7 @@ struct ESIMSection: View {
             if let free = overview.chipInfo?.eids?.first?.freeNvramBytes {
                 LabeledValue(label: "剩余空间", value: Format.bytes(free))
             }
-        } else if !loading, error == nil {
+        } else if !loading, error == nil, loadError == nil {
             Text("尚未读取。").foregroundStyle(.secondary)
         }
     }
@@ -90,10 +94,10 @@ struct ESIMSection: View {
         defer { loading = false }
         do {
             overview = try await model.client.esimOverview(deviceID: device.id)
-            error = nil
+            loadError = nil
         } catch is CancellationError {
         } catch {
-            self.error = error.userMessage
+            loadError = error.userMessage
         }
     }
 

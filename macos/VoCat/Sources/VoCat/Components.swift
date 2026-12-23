@@ -481,13 +481,19 @@ struct Banner: View {
 
 /// The error or, failing that, the notice at the top of a form page. Notices
 /// go away by themselves; errors stay until closed or resolved.
+///
+/// Pages that reload after an action or on a timer keep `loadError` apart, so
+/// that a successful reload does not clear the error of a failed action.
 struct MessageSection: View {
     @Binding var error: String?
+    var loadError: Binding<String?> = .constant(nil)
     var notice: Binding<String?> = .constant(nil)
 
     var body: some View {
         if let message = error {
             Section { Banner(message: message) { error = nil } }
+        } else if let message = loadError.wrappedValue {
+            Section { Banner(message: message) { loadError.wrappedValue = nil } }
         } else if let message = notice.wrappedValue {
             Section {
                 Banner(message: message, status: .good) { notice.wrappedValue = nil }

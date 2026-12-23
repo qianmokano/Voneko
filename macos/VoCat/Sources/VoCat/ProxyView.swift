@@ -13,6 +13,8 @@ struct ProxyView: View {
     @State private var probes: [String: ProxyProbe] = [:]
     @State private var probing: Set<String> = []
     @State private var error: String?
+    /// From `reload()`; `error` is from actions.
+    @State private var loadError: String?
     @State private var notice: String?
     @State private var editingProxy: ProxyDraft?
     @State private var addingBinding = false
@@ -23,7 +25,7 @@ struct ProxyView: View {
 
     var body: some View {
         Form {
-            MessageSection(error: $error, notice: $notice)
+            MessageSection(error: $error, loadError: $loadError, notice: $notice)
 
             Section {
                 if proxies.isEmpty {
@@ -130,6 +132,7 @@ struct ProxyView: View {
             ProxyEditor(draft: draft) { result in
                 probes[result.proxy?.id ?? draft.proxy.id] = result.probe
                 notice = result.message
+                error = nil
                 Task { await reload() }
             }
         }
@@ -171,16 +174,17 @@ struct ProxyView: View {
             async let rules = model.client.countryRules()
             (self.proxies, self.bindings, self.rules) = try await (proxies, bindings, rules)
             if countries.isEmpty { countries = try await model.client.proxyCountries() }
-            error = nil
+            loadError = nil
         } catch {
-            self.error = error.userMessage
+            loadError = error.userMessage
         }
     }
 
     private func perform(_ action: () async throws -> Void) async {
+        // Cleared first: `report` may set it for a change that was saved.
+        error = nil
         do {
             try await action()
-            error = nil
         } catch {
             self.error = error.userMessage
         }
@@ -188,6 +192,7 @@ struct ProxyView: View {
     }
 
     private func report(_ change: ProxyRouteChange) {
+        error = nil
         if let failure = change.reconnectError {
             error = String(localized: "已保存，但 VoWiFi 未能重新连接：\(failure)")
         } else if change.reconnectRequested == true {
