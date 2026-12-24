@@ -67,7 +67,7 @@ func (s *Server) registerTools() {
 // --- devices ---
 
 type deviceIDInput struct {
-	DeviceID string `json:"device_id" jsonschema:"configured Vocat device ID"`
+	DeviceID string `json:"device_id" jsonschema:"configured Voneko device ID"`
 }
 
 type deviceSummary struct {
@@ -227,7 +227,7 @@ func (s *Server) smsListThreads(ctx context.Context, _ *mcp.CallToolRequest, inp
 }
 
 type smsReadThreadInput struct {
-	DeviceID string `json:"device_id" jsonschema:"configured Vocat device ID"`
+	DeviceID string `json:"device_id" jsonschema:"configured Voneko device ID"`
 	Peer     string `json:"peer" jsonschema:"counterpart phone number of the thread"`
 	Limit    int    `json:"limit,omitempty" jsonschema:"maximum number of messages to return (default 50)"`
 }
@@ -280,7 +280,7 @@ func (s *Server) smsReadThread(ctx context.Context, _ *mcp.CallToolRequest, inpu
 }
 
 type smsSendInput struct {
-	DeviceID string `json:"device_id" jsonschema:"configured Vocat device ID used for sending"`
+	DeviceID string `json:"device_id" jsonschema:"configured Voneko device ID used for sending"`
 	Phone    string `json:"phone" jsonschema:"recipient phone number in international format"`
 	Message  string `json:"message" jsonschema:"message text to send"`
 }
@@ -417,7 +417,7 @@ func (s *Server) esimListProfiles(ctx context.Context, _ *mcp.CallToolRequest, i
 }
 
 type esimSwitchInput struct {
-	DeviceID string `json:"device_id" jsonschema:"configured Vocat device ID"`
+	DeviceID string `json:"device_id" jsonschema:"configured Voneko device ID"`
 	ICCID    string `json:"iccid" jsonschema:"ICCID of the profile to enable"`
 	AID      string `json:"aid,omitempty" jsonschema:"profile AID; resolved automatically from the ICCID when omitted"`
 }

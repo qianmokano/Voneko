@@ -186,7 +186,7 @@ func TestUTUNHelpers(t *testing.T) {
 }
 
 func TestWriteCellularDNS(t *testing.T) {
-	t.Setenv("VOCAT_DATA_DIR", t.TempDir())
+	t.Setenv("VONEKO_DATA_DIR", t.TempDir())
 	path, err := writeCellularDNS("utun321", []string{"10.0.0.1", "not-an-ip", " 2001:db8::1 "})
 	if err != nil {
 		t.Fatal(err)

@@ -195,7 +195,7 @@ func TestServerRejectsUnknownUID(t *testing.T) {
 	if !errors.Is(err, ErrCallerRejected) {
 		t.Fatalf("dial error = %v", err)
 	}
-	if hint := Explain(err).Error(); !strings.Contains(hint, "restart VoCat's background service") {
+	if hint := Explain(err).Error(); !strings.Contains(hint, "restart Voneko's background service") {
 		t.Fatalf("hint = %s", hint)
 	}
 	if hint := Explain(errors.New("connect: no such file")).Error(); !strings.Contains(hint, "installed and running") {

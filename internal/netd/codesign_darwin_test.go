@@ -15,7 +15,7 @@ func TestCallerRequirementValidatesInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `identifier "com.vocat.agent" and anchor apple generic and certificate leaf[subject.OU] = "ABCDE12345"`
+	want := `identifier "com.thekanojyo.voneko.agent" and anchor apple generic and certificate leaf[subject.OU] = "ABCDE12345"`
 	if requirement != want {
 		t.Fatalf("requirement = %s", requirement)
 	}

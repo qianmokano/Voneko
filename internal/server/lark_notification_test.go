@@ -116,7 +116,7 @@ func TestPostLarkNotificationSendsJSONPayload(t *testing.T) {
 		if got := r.Header.Get("Content-Type"); got != "application/json; charset=utf-8" {
 			t.Errorf("Content-Type = %q", got)
 		}
-		if got := r.Header.Get("User-Agent"); got != "vocat-lark-notification/1" {
+		if got := r.Header.Get("User-Agent"); got != "voneko-lark-notification/1" {
 			t.Errorf("User-Agent = %q", got)
 		}
 		body, err := io.ReadAll(r.Body)

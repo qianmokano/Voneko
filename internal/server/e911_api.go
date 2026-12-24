@@ -280,7 +280,7 @@ func safeE911Error(err error) string {
 	return message
 }
 
-var e911PortalTemplate = template.Must(template.New("e911-portal").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Carrier E911 registration</title><body><p>Opening the carrier's E911 registration page. After saving your address, return to VoCat and refresh carrier status.</p><form id="carrier-form" method="{{.Method}}" action="{{.URL}}">{{range $key, $values := .Fields}}{{range $values}}<input type="hidden" name="{{$key}}" value="{{.}}">{{end}}{{end}}<button type="submit">Continue to carrier</button></form><script nonce="{{.Nonce}}">document.getElementById('carrier-form').submit();</script></body></html>`))
+var e911PortalTemplate = template.Must(template.New("e911-portal").Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Carrier E911 registration</title><body><p>Opening the carrier's E911 registration page. After saving your address, return to Voneko and refresh carrier status.</p><form id="carrier-form" method="{{.Method}}" action="{{.URL}}">{{range $key, $values := .Fields}}{{range $values}}<input type="hidden" name="{{$key}}" value="{{.}}">{{end}}{{end}}<button type="submit">Continue to carrier</button></form><script nonce="{{.Nonce}}">document.getElementById('carrier-form').submit();</script></body></html>`))
 
 func writeE911Portal(w http.ResponseWriter, r *http.Request, portal *e911.Websheet) {
 	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {

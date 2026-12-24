@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Strokes 72 wide, outlined because Icon Composer closes open paths. Centre lines: MenuBarIcon.swift. -->
+  <path fill="#fff7f9" d="M697.0 536.1C697.2 536.3 697.3 536.4 697.5 536.6C711.5 550.7 711.5 573.4 697.4 587.5C683.3 601.5 660.6 601.5 646.5 587.4C646.4 587.3 646.3 587.2 646.2 587.1C571.9 513.0 451.6 513.1 377.5 587.4C363.4 601.5 340.7 601.5 326.6 587.5C312.5 573.4 312.5 550.7 326.5 536.6C428.7 434.1 594.6 433.9 697.0 536.1Z"/>
+  <circle fill="#fff7f9" cx="512" cy="706" r="64"/>
+</svg>

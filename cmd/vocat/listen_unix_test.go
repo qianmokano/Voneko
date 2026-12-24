@@ -22,7 +22,7 @@ func shortTempDir(t *testing.T) string {
 
 func TestListenUnixIsOwnerOnly(t *testing.T) {
 	runDirectory := filepath.Join(shortTempDir(t), "run")
-	socketPath := filepath.Join(runDirectory, "vocatd.sock")
+	socketPath := filepath.Join(runDirectory, "vonekod.sock")
 	listener, err := listenUnix(socketPath)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +68,7 @@ func TestEnsurePrivateDirectoryTightensPermissions(t *testing.T) {
 }
 
 func TestListenUnixReplacesStaleSocket(t *testing.T) {
-	socketPath := filepath.Join(shortTempDir(t), "vocatd.sock")
+	socketPath := filepath.Join(shortTempDir(t), "vonekod.sock")
 	stale, err := net.Listen("unix", socketPath)
 	if err != nil {
 		t.Fatal(err)

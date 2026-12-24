@@ -11,13 +11,13 @@ import (
 )
 
 // Run with a client that dials the socket path in its first argument and was
-// signed by a real team, e.g. codesign -s "Apple Development: …" -i com.vocat.agent:
+// signed by a real team, e.g. codesign -s "Apple Development: …" -i com.thekanojyo.voneko.agent:
 //
-//	VOCAT_SIGNED_CLIENT=/tmp/client VOCAT_TEAM=ABCDE12345 go test -tags hardware -run SignedClient ./internal/netd
+//	VONEKO_SIGNED_CLIENT=/tmp/client VONEKO_TEAM=ABCDE12345 go test -tags hardware -run SignedClient ./internal/netd
 func TestRequireCodeSignatureAcceptsSignedClient(t *testing.T) {
-	client, team := os.Getenv("VOCAT_SIGNED_CLIENT"), os.Getenv("VOCAT_TEAM")
+	client, team := os.Getenv("VONEKO_SIGNED_CLIENT"), os.Getenv("VONEKO_TEAM")
 	if client == "" || team == "" {
-		t.Skip("VOCAT_SIGNED_CLIENT and VOCAT_TEAM not set")
+		t.Skip("VONEKO_SIGNED_CLIENT and VONEKO_TEAM not set")
 	}
 	directory, err := os.MkdirTemp("/tmp", "netd-sign")
 	if err != nil {
@@ -40,7 +40,7 @@ func TestRequireCodeSignatureAcceptsSignedClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	for identifier, want := range map[string]bool{CallerIdentifier: true, "com.vocat.other": false} {
+	for identifier, want := range map[string]bool{CallerIdentifier: true, "com.thekanojyo.voneko.other": false} {
 		requirement, err := CallerRequirement(team, identifier)
 		if err != nil {
 			t.Fatal(err)

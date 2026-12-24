@@ -1,4 +1,4 @@
-// Package usbdev gives the rest of VoCat user-space access to cellular modem
+// Package usbdev gives the rest of Voneko user-space access to cellular modem
 // USB interfaces through libusb. macOS ships no kernel driver for the
 // vendor-specific AT and QMI interfaces of Qualcomm-based modems, so the daemon
 // claims them directly; no root privileges are required.

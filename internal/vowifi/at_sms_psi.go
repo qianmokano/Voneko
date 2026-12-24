@@ -12,7 +12,7 @@ import (
 func (adapter *atModemAdapter) ReadSMSCenterPSI(ctx context.Context, deviceID string) (string, error) {
 	deviceID = strings.TrimSpace(deviceID)
 	if deviceID == "" {
-		return "", errors.New("vocat: device ID is required")
+		return "", errors.New("voneko: device ID is required")
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -29,10 +29,10 @@ func (adapter *atModemAdapter) ReadSMSCenterPSI(ctx context.Context, deviceID st
 	}
 	response, err := adapter.execute(ctx, deviceID, `AT+CRSM=178,28645,1,4,0,,"3F007F10"`)
 	if err != nil {
-		return "", fmt.Errorf("vocat: read SMS center PSI: %w", err)
+		return "", fmt.Errorf("voneko: read SMS center PSI: %w", err)
 	}
 	if strings.TrimSpace(response.Final) != "OK" {
-		return "", errors.New("vocat: SMS center PSI read did not finish OK")
+		return "", errors.New("voneko: SMS center PSI read did not finish OK")
 	}
 	count := 0
 	for _, line := range response.Lines {
@@ -41,12 +41,12 @@ func (adapter *atModemAdapter) ReadSMSCenterPSI(ctx context.Context, deviceID st
 		}
 	}
 	if count != 1 {
-		return "", errors.New("vocat: SMS center PSI read requires exactly one CRSM response")
+		return "", errors.New("voneko: SMS center PSI read requires exactly one CRSM response")
 	}
 	// Require completed data, not 9Fxx pending GET RESPONSE.
 	fields := parseCSV(valueAfterATPrefix(response, "+CRSM:"))
 	if len(fields) != 3 || fields[0] != "144" || fields[1] != "0" {
-		return "", errors.New("vocat: SMS center PSI read requires a complete 9000 data response")
+		return "", errors.New("voneko: SMS center PSI read requires a complete 9000 data response")
 	}
 	record, err := parseCRSMData(response)
 	if err != nil {
@@ -60,20 +60,20 @@ func (adapter *atModemAdapter) ReadSMSCenterPSI(ctx context.Context, deviceID st
 // padding are not guessed around. URI routing semantics belong to the caller.
 func parseEC20SMSCenterPSIRecord(record []byte) (string, error) {
 	if len(record) < 2 || record[0] != 0x80 {
-		return "", errors.New("vocat: SMS center PSI record has no URI TLV")
+		return "", errors.New("voneko: SMS center PSI record has no URI TLV")
 	}
 	value, consumed, err := decodeBERTLVValue(record[1:])
 	if err != nil || len(value) == 0 {
-		return "", errors.New("vocat: SMS center PSI record has invalid URI length")
+		return "", errors.New("voneko: SMS center PSI record has invalid URI length")
 	}
 	for _, b := range record[1+consumed:] {
 		if b != 0xff {
-			return "", errors.New("vocat: SMS center PSI record has ambiguous or unexpected trailing data")
+			return "", errors.New("voneko: SMS center PSI record has ambiguous or unexpected trailing data")
 		}
 	}
 	for _, b := range value {
 		if b < 0x21 || b > 0x7e {
-			return "", errors.New("vocat: SMS center PSI record URI is not visible ASCII")
+			return "", errors.New("voneko: SMS center PSI record URI is not visible ASCII")
 		}
 	}
 	return string(value), nil

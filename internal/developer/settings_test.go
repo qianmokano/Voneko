@@ -13,7 +13,7 @@ import (
 
 func TestResetExperimentalRestoresDefaults(t *testing.T) {
 	ctx := context.Background()
-	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "vocat.db"))
+	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "voneko.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestResetExperimentalRestoresDefaults(t *testing.T) {
 
 func TestSetDeviceLimitValidatesRange(t *testing.T) {
 	ctx := context.Background()
-	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "vocat.db"))
+	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "voneko.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestSetDeviceLimitValidatesRange(t *testing.T) {
 
 func TestAutoClearModemStorageDefaultsEnabled(t *testing.T) {
 	ctx := context.Background()
-	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "vocat.db"))
+	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "voneko.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestAutoClearModemStorageDefaultsEnabled(t *testing.T) {
 
 func TestSetSMSHourlyLimitValidatesRange(t *testing.T) {
 	ctx := context.Background()
-	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "vocat.db"))
+	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "voneko.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestSetSMSHourlyLimitValidatesRange(t *testing.T) {
 
 func TestStoredLimitsAboveHardMaximumAreClamped(t *testing.T) {
 	ctx := context.Background()
-	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "vocat.db"))
+	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "voneko.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

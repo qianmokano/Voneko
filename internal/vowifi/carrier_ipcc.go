@@ -170,7 +170,7 @@ func ImportCarrierIPCC(filePath string, options IPCCImportOptions) (IPCCImportRe
 			"source":        "user-supplied Apple carrier bundle",
 			"source_sha256": hex.EncodeToString(sum[:]),
 			"bundle":        bundleRoot,
-			"generated_by":  "vocat carrier import-ipcc",
+			"generated_by":  "voneko carrier import-ipcc",
 		},
 		Profiles: []carrierProfileRule{rule},
 	}
@@ -564,7 +564,7 @@ func importCarrierEPDG(rule *carrierProfileRule, plists []ipccPlist, warnings *i
 	keys := sortedMapKeys(addresses)
 	switch len(keys) {
 	case 0:
-		warnings.add("epdg_not_explicit", "no unambiguous ePDG RemoteAddress was found; VoCat will derive the standard 3GPP hostname from the matched PLMN", "TechSettings.IKE.RemoteAddress")
+		warnings.add("epdg_not_explicit", "no unambiguous ePDG RemoteAddress was found; Voneko will derive the standard 3GPP hostname from the matched PLMN", "TechSettings.IKE.RemoteAddress")
 	case 1:
 		rule.EPDG.Hostname = keys[0]
 	default:
@@ -591,9 +591,9 @@ func importCarrierIKE(rule *carrierProfileRule, plists []ipccPlist, warnings *ip
 			}
 			if enabled, ok := plistBool(ike["DeadPeerDetectionEnabled"]); ok {
 				if !enabled {
-					warnings.add("disabled_dpd_ignored", "Apple disables DPD for this device family; VoCat keeps its safe liveness defaults", document.name+":"+strings.Join(located.path, ".")+".DeadPeerDetectionEnabled")
+					warnings.add("disabled_dpd_ignored", "Apple disables DPD for this device family; Voneko keeps its safe liveness defaults", document.name+":"+strings.Join(located.path, ".")+".DeadPeerDetectionEnabled")
 				} else if _, hasInterval := ike["DeadPeerDetectionInterval"]; hasInterval {
-					warnings.add("dpd_override_ignored", "device-specific DPD timing was not imported; VoCat keeps its runtime defaults", document.name+":"+strings.Join(located.path, "."))
+					warnings.add("dpd_override_ignored", "device-specific DPD timing was not imported; Voneko keeps its runtime defaults", document.name+":"+strings.Join(located.path, "."))
 				}
 			}
 		}
@@ -619,7 +619,7 @@ func importCarrierIKE(rule *carrierProfileRule, plists []ipccPlist, warnings *ip
 	}
 	for method := range eapMethods {
 		if method != "EAP-AKA" && method != "EAP-AKA'" {
-			warnings.add("unsupported_eap_method", "VoCat does not import Apple EAP method "+strconv.Quote(method), "TechSettings.IKE.Proposals.EAPMethod")
+			warnings.add("unsupported_eap_method", "Voneko does not import Apple EAP method "+strconv.Quote(method), "TechSettings.IKE.Proposals.EAPMethod")
 		}
 	}
 }
@@ -677,7 +677,7 @@ func inspectIgnoredCarrierFields(plists []ipccPlist, warnings *ipccWarningSet) {
 					warnings.add("entitlement_bypass_ignored", "Wi-Fi Calling entitlement bypass was not imported", fullPath)
 				}
 			case key == "apns":
-				warnings.add("apn_settings_ignored", "APN settings and credentials are outside the VoCat carrier-profile importer", fullPath)
+				warnings.add("apn_settings_ignored", "APN settings and credentials are outside the Voneko carrier-profile importer", fullPath)
 			case key == "media" && strings.Contains(strings.ToLower(strings.Join(keyPath, ".")), "imsconfig"):
 				warnings.add("device_media_overrides_ignored", "device-family media and codec overrides require hardware validation and were not imported", fullPath)
 			case strings.Contains(key, "emergency") || strings.Contains(key, "e911"):

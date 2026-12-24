@@ -71,7 +71,7 @@ func New(options Options) (*Server, error) {
 	if options.Logger == nil {
 		options.Logger = slog.Default()
 	}
-	implementation := &mcp.Implementation{Name: "vocat", Title: "Vocat"}
+	implementation := &mcp.Implementation{Name: "voneko", Title: "Voneko"}
 	if options.Version != "" {
 		implementation.Version = options.Version
 	}

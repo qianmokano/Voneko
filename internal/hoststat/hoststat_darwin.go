@@ -16,7 +16,7 @@ package hoststat
 #include <stdlib.h>
 #include <string.h>
 
-static int vocat_cpu_ticks(unsigned long long *user, unsigned long long *sys, unsigned long long *idle, unsigned long long *nice) {
+static int voneko_cpu_ticks(unsigned long long *user, unsigned long long *sys, unsigned long long *idle, unsigned long long *nice) {
 	host_cpu_load_info_data_t info;
 	mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
 	if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&info, &count) != KERN_SUCCESS) {
@@ -31,7 +31,7 @@ static int vocat_cpu_ticks(unsigned long long *user, unsigned long long *sys, un
 
 // Pages counted as "Memory Used" by Activity Monitor: app memory (internal
 // minus purgeable), wired and compressed.
-static int vocat_vm_used_pages(unsigned long long *used, unsigned long long *page_size) {
+static int voneko_vm_used_pages(unsigned long long *used, unsigned long long *page_size) {
 	vm_statistics64_data_t vm;
 	mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
 	if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &count) != KERN_SUCCESS) {
@@ -51,11 +51,11 @@ typedef struct {
 	char name[IF_NAMESIZE + 1];
 	unsigned long long ibytes;
 	unsigned long long obytes;
-} vocat_if_counter;
+} voneko_if_counter;
 
-// vocat_if_counters fills out with up to max interfaces from NET_RT_IFLIST2,
+// voneko_if_counters fills out with up to max interfaces from NET_RT_IFLIST2,
 // whose if_msghdr2 carries 64-bit counters (getifaddrs' if_data is 32-bit).
-static int vocat_if_counters(vocat_if_counter *out, int max) {
+static int voneko_if_counters(voneko_if_counter *out, int max) {
 	int mib[6] = {CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0};
 	size_t length = 0;
 	if (sysctl(mib, 6, NULL, &length, NULL, 0) < 0) {
@@ -110,7 +110,7 @@ const maxInterfaces = 512
 // CPUTicks returns the aggregate idle and total CPU ticks since boot.
 func CPUTicks() (idle, total uint64, ok bool) {
 	var user, system, idleTicks, nice C.ulonglong
-	if C.vocat_cpu_ticks(&user, &system, &idleTicks, &nice) != 0 {
+	if C.voneko_cpu_ticks(&user, &system, &idleTicks, &nice) != 0 {
 		return 0, 0, false
 	}
 	idle = uint64(idleTicks)
@@ -125,7 +125,7 @@ func Memory() (used, total uint64, ok bool) {
 		return 0, 0, false
 	}
 	var pages, pageSize C.ulonglong
-	if C.vocat_vm_used_pages(&pages, &pageSize) != 0 {
+	if C.voneko_vm_used_pages(&pages, &pageSize) != 0 {
 		return 0, total, false
 	}
 	used = uint64(pages) * uint64(pageSize)
@@ -163,8 +163,8 @@ type InterfaceCounter struct {
 
 // InterfaceCounters lists every interface with its 64-bit byte counters.
 func InterfaceCounters() ([]InterfaceCounter, error) {
-	buffer := make([]C.vocat_if_counter, maxInterfaces)
-	count := C.vocat_if_counters((*C.vocat_if_counter)(unsafe.Pointer(&buffer[0])), C.int(len(buffer)))
+	buffer := make([]C.voneko_if_counter, maxInterfaces)
+	count := C.voneko_if_counters((*C.voneko_if_counter)(unsafe.Pointer(&buffer[0])), C.int(len(buffer)))
 	if count < 0 {
 		return nil, errors.New("hoststat: read interface counters")
 	}

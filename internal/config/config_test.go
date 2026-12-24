@@ -9,14 +9,14 @@ import (
 )
 
 var configEnvironment = []string{
-	"VOCAT_CONFIG",
-	"VOCAT_SOCKET",
-	"VOCAT_DATA_DIR",
-	"VOCAT_DATABASE_PATH",
-	"VOCAT_SHUTDOWN_TIMEOUT",
-	"VOCAT_MAX_REQUEST_BODY_BYTES",
-	"VOCAT_MCP_ENABLED",
-	"VOCAT_PROBE_UNKNOWN_USB",
+	"VONEKO_CONFIG",
+	"VONEKO_SOCKET",
+	"VONEKO_DATA_DIR",
+	"VONEKO_DATABASE_PATH",
+	"VONEKO_SHUTDOWN_TIMEOUT",
+	"VONEKO_MAX_REQUEST_BODY_BYTES",
+	"VONEKO_MCP_ENABLED",
+	"VONEKO_PROBE_UNKNOWN_USB",
 }
 
 func clearConfigEnvironment(t *testing.T) {
@@ -44,11 +44,11 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	dataDir := filepath.Join(home, "Library", "Application Support", "VoCat")
-	if cfg.SocketPath != filepath.Join(dataDir, "run", "vocatd.sock") {
+	dataDir := filepath.Join(home, "Library", "Application Support", "Voneko")
+	if cfg.SocketPath != filepath.Join(dataDir, "run", "vonekod.sock") {
 		t.Fatalf("SocketPath = %q", cfg.SocketPath)
 	}
-	if cfg.DatabasePath != filepath.Join(dataDir, "vocat.db") {
+	if cfg.DatabasePath != filepath.Join(dataDir, "voneko.db") {
 		t.Fatalf("DatabasePath = %q", cfg.DatabasePath)
 	}
 	if cfg.ProbeUnknownUSB {
@@ -58,19 +58,19 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestUnknownUSBProbingRequiresExplicitConfiguration(t *testing.T) {
 	clearConfigEnvironment(t)
-	path := filepath.Join(t.TempDir(), "vocat.json")
+	path := filepath.Join(t.TempDir(), "voneko.json")
 	if err := os.WriteFile(path, []byte(`{"probe_unknown_usb":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VOCAT_CONFIG", path)
+	t.Setenv("VONEKO_CONFIG", path)
 	if cfg, err := Load(); err != nil || !cfg.ProbeUnknownUSB {
 		t.Fatalf("file opt-in: %+v %v", cfg, err)
 	}
-	t.Setenv("VOCAT_PROBE_UNKNOWN_USB", "false")
+	t.Setenv("VONEKO_PROBE_UNKNOWN_USB", "false")
 	if cfg, err := Load(); err != nil || cfg.ProbeUnknownUSB {
 		t.Fatalf("environment override: %+v %v", cfg, err)
 	}
-	t.Setenv("VOCAT_PROBE_UNKNOWN_USB", "invalid")
+	t.Setenv("VONEKO_PROBE_UNKNOWN_USB", "invalid")
 	if _, err := Load(); err == nil {
 		t.Fatal("invalid opt-in accepted")
 	}
@@ -78,7 +78,7 @@ func TestUnknownUSBProbingRequiresExplicitConfiguration(t *testing.T) {
 
 func TestLoadFileThenEnvironmentOverride(t *testing.T) {
 	clearConfigEnvironment(t)
-	path := filepath.Join(t.TempDir(), "vocat.json")
+	path := filepath.Join(t.TempDir(), "voneko.json")
 	content := []byte(`{
 		"socket_path": "/tmp/from-file.sock",
 		"database_path": "/tmp/from-file.db",
@@ -89,8 +89,8 @@ func TestLoadFileThenEnvironmentOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("VOCAT_CONFIG", path)
-	t.Setenv("VOCAT_SOCKET", "/tmp/from-env.sock")
+	t.Setenv("VONEKO_CONFIG", path)
+	t.Setenv("VONEKO_SOCKET", "/tmp/from-env.sock")
 
 	cfg, err := Load()
 	if err != nil {
@@ -106,11 +106,11 @@ func TestLoadFileThenEnvironmentOverride(t *testing.T) {
 
 func TestLoadRejectsUnknownJSONField(t *testing.T) {
 	clearConfigEnvironment(t)
-	path := filepath.Join(t.TempDir(), "vocat.json")
+	path := filepath.Join(t.TempDir(), "voneko.json")
 	if err := os.WriteFile(path, []byte(`{"unknown": true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("VOCAT_CONFIG", path)
+	t.Setenv("VONEKO_CONFIG", path)
 
 	if _, err := Load(); err == nil {
 		t.Fatal("Load() unexpectedly accepted unknown field")
@@ -120,11 +120,11 @@ func TestLoadRejectsUnknownJSONField(t *testing.T) {
 func TestLoadRejectsRemovedNetworkAndCredentialKeys(t *testing.T) {
 	for _, key := range []string{"address", "session_ttl", "secure_cookies", "admin_username", "admin_password"} {
 		clearConfigEnvironment(t)
-		path := filepath.Join(t.TempDir(), "vocat.json")
+		path := filepath.Join(t.TempDir(), "voneko.json")
 		if err := os.WriteFile(path, []byte(`{"`+key+`": "x"}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("VOCAT_CONFIG", path)
+		t.Setenv("VONEKO_CONFIG", path)
 		if _, err := Load(); err == nil {
 			t.Fatalf("Load() accepted removed key %q", key)
 		}
@@ -132,9 +132,9 @@ func TestLoadRejectsRemovedNetworkAndCredentialKeys(t *testing.T) {
 }
 
 func TestLoadRejectsUnusableSocketPath(t *testing.T) {
-	for _, value := range []string{"relative/vocatd.sock", "/" + strings.Repeat("a", 120)} {
+	for _, value := range []string{"relative/vonekod.sock", "/" + strings.Repeat("a", 120)} {
 		clearConfigEnvironment(t)
-		t.Setenv("VOCAT_SOCKET", value)
+		t.Setenv("VONEKO_SOCKET", value)
 		if _, err := Load(); err == nil {
 			t.Fatalf("Load() accepted socket path %q", value)
 		}
@@ -143,7 +143,7 @@ func TestLoadRejectsUnusableSocketPath(t *testing.T) {
 
 func TestLoadRejectsInvalidEnvironment(t *testing.T) {
 	clearConfigEnvironment(t)
-	t.Setenv("VOCAT_SHUTDOWN_TIMEOUT", "tomorrow")
+	t.Setenv("VONEKO_SHUTDOWN_TIMEOUT", "tomorrow")
 
 	if _, err := Load(); err == nil {
 		t.Fatal("Load() unexpectedly accepted invalid duration")
@@ -159,24 +159,24 @@ func TestMCPEnabledEnvironmentOverride(t *testing.T) {
 	if !cfg.MCPEnabled {
 		t.Fatal("MCP is not enabled by default")
 	}
-	t.Setenv("VOCAT_MCP_ENABLED", "true")
+	t.Setenv("VONEKO_MCP_ENABLED", "true")
 	cfg, err = Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !cfg.MCPEnabled {
-		t.Fatal("VOCAT_MCP_ENABLED=true did not enable MCP")
+		t.Fatal("VONEKO_MCP_ENABLED=true did not enable MCP")
 	}
-	t.Setenv("VOCAT_MCP_ENABLED", "false")
+	t.Setenv("VONEKO_MCP_ENABLED", "false")
 	cfg, err = Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.MCPEnabled {
-		t.Fatal("VOCAT_MCP_ENABLED=false did not disable MCP")
+		t.Fatal("VONEKO_MCP_ENABLED=false did not disable MCP")
 	}
-	t.Setenv("VOCAT_MCP_ENABLED", "maybe")
+	t.Setenv("VONEKO_MCP_ENABLED", "maybe")
 	if _, err := Load(); err == nil {
-		t.Fatal("invalid VOCAT_MCP_ENABLED accepted")
+		t.Fatal("invalid VONEKO_MCP_ENABLED accepted")
 	}
 }

@@ -40,7 +40,7 @@ func TestBoundDialerPinsToInterface(t *testing.T) {
 
 func TestExportRouteDNSServersReadsDataDirectory(t *testing.T) {
 	dataDir := t.TempDir()
-	t.Setenv("VOCAT_DATA_DIR", dataDir)
+	t.Setenv("VONEKO_DATA_DIR", dataDir)
 	if servers := exportRouteDNSServers("utun7"); len(servers) != 2 || servers[0] != "1.1.1.1" {
 		t.Fatalf("fallback servers = %v", servers)
 	}

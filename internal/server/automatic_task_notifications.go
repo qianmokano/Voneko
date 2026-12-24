@@ -130,7 +130,7 @@ func sendTelegramTextNotification(ctx context.Context, config map[string]any, de
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "vocat-automatic-task/1")
+	request.Header.Set("User-Agent", "voneko-automatic-task/1")
 	return performNotificationRequest(client, request, true)
 }
 
@@ -160,7 +160,7 @@ func sendBarkTextNotification(ctx context.Context, config map[string]any, device
 			return err
 		}
 		request.Header.Set("Content-Type", "application/json; charset=utf-8")
-		request.Header.Set("User-Agent", "vocat-automatic-task/1")
+		request.Header.Set("User-Agent", "voneko-automatic-task/1")
 		if err := performNotificationRequest(client, request, false); err != nil {
 			return err
 		}
@@ -193,7 +193,7 @@ func sendPushplusTextNotification(ctx context.Context, config map[string]any, de
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json; charset=utf-8")
-	request.Header.Set("User-Agent", "vocat-automatic-task/1")
+	request.Header.Set("User-Agent", "voneko-automatic-task/1")
 	response, err := client.Do(request)
 	if err != nil {
 		return err
@@ -239,7 +239,7 @@ func sendAutomaticTaskWebhook(ctx context.Context, config map[string]any, messag
 			request.Header.Set(name, value)
 		}
 		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("User-Agent", "vocat-automatic-task/1")
+		request.Header.Set("User-Agent", "voneko-automatic-task/1")
 		if secret := configString(config, "secret"); secret != "" {
 			signature := hmac.New(sha256.New, []byte(secret))
 			_, _ = signature.Write(payload)

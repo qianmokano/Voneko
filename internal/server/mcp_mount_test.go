@@ -138,8 +138,8 @@ func mcpInitialize(t *testing.T, url string) string {
 		} `json:"result"`
 	}
 	decodeMCPBody(t, response, &result)
-	if result.Result.ServerInfo.Name != "vocat" {
-		t.Fatalf("serverInfo.name = %q, want vocat", result.Result.ServerInfo.Name)
+	if result.Result.ServerInfo.Name != "voneko" {
+		t.Fatalf("serverInfo.name = %q, want voneko", result.Result.ServerInfo.Name)
 	}
 	// The initialized notification completes the handshake.
 	mcpPost(t, url, sessionID,

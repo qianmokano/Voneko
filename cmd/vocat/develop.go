@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -17,31 +18,43 @@ import (
 // developerEnabledSettingKey is the app_settings key that gates the entire
 // plugin/extension system. When absent the developer mode defaults to off, so
 // a fresh install exposes no plugin surface until an operator explicitly turns
-// it on with `vocat develop on` and restarts the service.
+// it on with `voneko develop on` and restarts the service.
 const developerEnabledSettingKey = developer.EnabledSettingKey
 
-// runDevelop handles the hidden `vocat develop on|off` subcommand. It is
+// runDevelop handles the hidden `voneko develop on|off` subcommand. It is
 // intentionally excluded from printUsage and the interactive menu: the plugin
 // system is an opt-in developer surface, and the toggle must be typed in full
 // to activate it. The flag is persisted to app_settings and takes effect on
 // the next server start (run() reads it before creating the plugin manager).
 func runDevelop(args []string, logger *slog.Logger) error {
 	if len(args) == 0 {
-		return errors.New(`usage: vocat develop <on|off>`)
+		return errors.New(`usage: voneko develop <on|off>`)
 	}
 	enabled, ok := parseDevelopArg(args[0])
 	if !ok {
-		return fmt.Errorf(`vocat develop: invalid argument %q (expected "on" or "off")`, args[0])
+		return fmt.Errorf(`voneko develop: invalid argument %q (expected "on" or "off")`, args[0])
 	}
 
 	// config.Load() resolves the same per-user database the LaunchAgent daemon
-	// opens (~/Library/Application Support/VoCat/vocat.db).
+	// opens (~/Library/Application Support/Voneko/voneko.db).
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+
+	// Opening the new database first would stop the daemon from adopting the
+	// data from before the rename.
+	if _, statErr := os.Stat(cfg.DatabasePath); errors.Is(statErr, os.ErrNotExist) {
+		if legacyDir := legacyDataDir(cfg); legacyDir != "" {
+			legacyLock, err := adoptLegacyData(ctx, legacyDir, cfg.DatabasePath, logger)
+			if err != nil {
+				return err
+			}
+			defer legacyLock.Close()
+		}
+	}
 
 	database, err := store.Open(ctx, cfg.DatabasePath)
 	if err != nil {
@@ -66,11 +79,11 @@ func runDevelop(args []string, logger *slog.Logger) error {
 	}
 
 	if enabled {
-		fmt.Printf("开发者模式已开启。重启 vocat 服务后插件功能生效。\n数据库：%s\n", cfg.DatabasePath)
-		fmt.Printf("Developer mode enabled. Restart the vocat service for plugins to take effect.\nDatabase: %s\n", cfg.DatabasePath)
+		fmt.Printf("开发者模式已开启。重启 voneko 服务后插件功能生效。\n数据库：%s\n", cfg.DatabasePath)
+		fmt.Printf("Developer mode enabled. Restart the voneko service for plugins to take effect.\nDatabase: %s\n", cfg.DatabasePath)
 	} else {
-		fmt.Printf("开发者模式已关闭。重启 vocat 服务后插件功能将停用。\n数据库：%s\n", cfg.DatabasePath)
-		fmt.Printf("Developer mode disabled. Restart the vocat service to deactivate plugins.\nDatabase: %s\n", cfg.DatabasePath)
+		fmt.Printf("开发者模式已关闭。重启 voneko 服务后插件功能将停用。\n数据库：%s\n", cfg.DatabasePath)
+		fmt.Printf("Developer mode disabled. Restart the voneko service to deactivate plugins.\nDatabase: %s\n", cfg.DatabasePath)
 	}
 	return nil
 }

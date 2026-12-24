@@ -241,7 +241,7 @@ func sendCallWebhookNotification(ctx context.Context, config map[string]any, mes
 				request.Header.Set(name, value)
 			}
 			request.Header.Set("Content-Type", "application/json")
-			request.Header.Set("User-Agent", "vocat-call-notification/1")
+			request.Header.Set("User-Agent", "voneko-call-notification/1")
 			if secret := configString(config, "secret"); secret != "" {
 				signature := hmac.New(sha256.New, []byte(secret))
 				_, _ = signature.Write(payload)

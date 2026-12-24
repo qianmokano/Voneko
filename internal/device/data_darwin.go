@@ -27,7 +27,7 @@ import (
 // The macOS data path keeps the Linux WDS flow and replaces the kernel side
 // (qmi_wwan + iproute2) with a userspace host link:
 //
-//   - vocat-netd creates the utun named by discovery, assigns the WDS runtime
+//   - voneko-netd creates the utun named by discovery, assigns the WDS runtime
 //     address and installs an interface-scoped default route;
 //   - a bridge moves raw-IP packets between the utun and the QMI interface's
 //     bulk endpoints.
@@ -581,7 +581,7 @@ func utunUnit(name string) (int, error) {
 	}
 	unit, err := strconv.Atoi(strings.TrimPrefix(name, "utun"))
 	if err != nil || unit < netd.MinUTUNUnit || unit > netd.MaxUTUNUnit {
-		return 0, fmt.Errorf("cellular interface %q is outside the VoCat utun range", name)
+		return 0, fmt.Errorf("cellular interface %q is outside the Voneko utun range", name)
 	}
 	return unit, nil
 }
