@@ -83,8 +83,14 @@ func (DarwinSystem) ConfigureIPv4(iface, address, peer string, mtu int) error {
 	return run("/sbin/ifconfig", args...)
 }
 
-// ConfigureIPv6 adds an IPv6 address with the given prefix length.
-func (DarwinSystem) ConfigureIPv6(iface, address string, prefix int) error {
+// ConfigureIPv6 adds an IPv6 address with the given prefix length. A zero mtu
+// keeps the interface's current one.
+func (DarwinSystem) ConfigureIPv6(iface, address string, prefix, mtu int) error {
+	if mtu > 0 {
+		if err := run("/sbin/ifconfig", iface, "mtu", strconv.Itoa(mtu)); err != nil {
+			return err
+		}
+	}
 	return run("/sbin/ifconfig", iface, "inet6", address, "prefixlen", strconv.Itoa(prefix), "alias", "up")
 }
 

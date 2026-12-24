@@ -404,6 +404,8 @@ private struct TaskEditor: View {
                             .lineLimit(2...5)
                         Text(SMSLength.describe(task.payload.message ?? "")).font(.caption).foregroundStyle(.secondary)
                     case .call:
+                        Label("已不再支持拨打电话，此任务不会运行。请改用其他操作，或删除此任务。", systemImage: "phone.down.fill")
+                            .foregroundStyle(.secondary)
                         TextField("号码", text: payload(\.phone), prompt: Text("+44…"))
                         Stepper(value: durationBinding, in: 1...600, step: 5) {
                             LabeledContent("自动挂断", value: String(localized: "\(task.payload.durationSeconds ?? 10) 秒后"))
@@ -456,6 +458,9 @@ private struct TaskEditor: View {
         return TaskKind.allCases.filter { kind in
             if kind == .publicIP && !developer { return false }
             if reader && kind.requiresCellular { return false }
+            // The daemon no longer places calls; old call tasks stay visible
+            // so they can be changed to something else or deleted.
+            if kind == .call && self.kind != .call { return false }
             return true
         }
     }

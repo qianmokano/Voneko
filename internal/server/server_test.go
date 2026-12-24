@@ -50,6 +50,12 @@ type testApplication struct {
 // daemon does on its owner-only Unix socket.
 func newTestApplication(t *testing.T) testApplication {
 	t.Helper()
+	app, _ := newTestApplicationWithStore(t)
+	return app
+}
+
+func newTestApplicationWithStore(t *testing.T) (testApplication, *store.Store) {
+	t.Helper()
 	database, err := store.Open(context.Background(), ":memory:")
 	if err != nil {
 		t.Fatalf("store.Open() error = %v", err)
@@ -66,7 +72,21 @@ func newTestApplication(t *testing.T) testApplication {
 	}
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
-	return testApplication{server: httpServer, client: httpServer.Client()}
+	return testApplication{server: httpServer, client: httpServer.Client()}, database
+}
+
+func testRequest(t *testing.T, method, url string) *http.Response {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), method, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = response.Body.Close() })
+	return response
 }
 
 func TestHealthHeadersAndNoWebShell(t *testing.T) {
