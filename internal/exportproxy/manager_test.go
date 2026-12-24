@@ -13,7 +13,7 @@ import (
 
 func TestManagerPersistsAndDeletesDisabledConfig(t *testing.T) {
 	ctx := context.Background()
-	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "vocat.db"))
+	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "voneko.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestManagerPersistsAndDeletesDisabledConfig(t *testing.T) {
 
 func TestManagerRequiresRoamingDataForEnabledProxy(t *testing.T) {
 	ctx := context.Background()
-	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "vocat.db"))
+	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "voneko.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestManagerRequiresRoamingDataForEnabledProxy(t *testing.T) {
 
 func TestManagerEnabledConfigForDevice(t *testing.T) {
 	ctx := context.Background()
-	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "vocat.db"))
+	database, err := store.Open(ctx, filepath.Join(t.TempDir(), "voneko.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

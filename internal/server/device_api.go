@@ -307,7 +307,7 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) bool {
 		// warning while allowing normal reconciliation to finish it later.
 		flightWarning := ""
 		if _, err := s.devices.SetFlight(r.Context(), selected.ID, true); err != nil {
-			flightWarning = "device configuration was saved, but the modem did not enter airplane mode yet; VoCat will retry during recovery"
+			flightWarning = "device configuration was saved, but the modem did not enter airplane mode yet; Voneko will retry during recovery"
 			s.logger.Warn("new device saved before initial airplane-mode transition completed",
 				"device_id", config.ID,
 				"physical_device_id", selected.ID,

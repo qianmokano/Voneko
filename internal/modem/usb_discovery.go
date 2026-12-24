@@ -15,7 +15,7 @@ import (
 type USBEnumerator func(filter func(usbdev.DeviceInfo) bool) ([]usbdev.DeviceInfo, error)
 
 // USBDiscoverer finds modems by their USB interface layout, for platforms
-// where VoCat drives the modem through libusb instead of kernel tty/cdc-wdm
+// where Voneko drives the modem through libusb instead of kernel tty/cdc-wdm
 // nodes (macOS). AT ports and the QMI control channel are addressed with
 // usbdev interface paths ("usb:<location>:if<N>").
 type USBDiscoverer struct {

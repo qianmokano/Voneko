@@ -373,7 +373,7 @@ func sendBarkSMSNotification(ctx context.Context, config map[string]any, message
 			return fmt.Errorf("create Bark notification request: %w", err)
 		}
 		request.Header.Set("Content-Type", "application/json; charset=utf-8")
-		request.Header.Set("User-Agent", "vocat-sms-notification/1")
+		request.Header.Set("User-Agent", "voneko-sms-notification/1")
 		if err := performNotificationRequest(client, request, false); err != nil {
 			return err
 		}
@@ -407,7 +407,7 @@ func sendWebhookSMSNotification(ctx context.Context, config map[string]any, mess
 				request.Header.Set(name, value)
 			}
 			request.Header.Set("Content-Type", "application/json")
-			request.Header.Set("User-Agent", "vocat-sms-notification/1")
+			request.Header.Set("User-Agent", "voneko-sms-notification/1")
 			if secret := configString(config, "secret"); secret != "" {
 				signature := hmac.New(sha256.New, []byte(secret))
 				_, _ = signature.Write(payload)
@@ -508,7 +508,7 @@ func sendPushplusSMSNotification(ctx context.Context, config map[string]any, mes
 		return fmt.Errorf("create Pushplus notification request: %w", err)
 	}
 	request.Header.Set("Content-Type", "application/json; charset=utf-8")
-	request.Header.Set("User-Agent", "vocat-sms-notification/1")
+	request.Header.Set("User-Agent", "voneko-sms-notification/1")
 	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("send Pushplus notification: %w", err)

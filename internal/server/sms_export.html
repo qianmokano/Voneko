@@ -1,11 +1,11 @@
 {{define "header"}}<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{{policy}}">
-<title>VoCat 短信归档 / SMS archive</title><style>{{styles}}</style></head>
+<title>Voneko 短信归档 / SMS archive</title><style>{{styles}}</style></head>
 <body><main class="sms-page">
-<header class="page-header"><div><div class="brand">VoCat</div><h1>短信归档</h1><p class="page-subtitle">离线阅读 · 时区：{{.HTMLLocation}}</p></div>
+<header class="page-header"><div><div class="brand">Voneko</div><h1>短信归档</h1><p class="page-subtitle">离线阅读 · 时区：{{.HTMLLocation}}</p></div>
 <details class="archive-info"><summary class="button">归档信息</summary><div class="info-panel">
-<strong>VoCat 短信归档 / SMS archive</strong>
+<strong>Voneko 短信归档 / SMS archive</strong>
 <p>导出时间 / Exported: {{timestamp .ExportedAt}} · 格式版本 / Format: {{.FormatVersion}}</p>
 <p>显示时区 / Display timezone: {{.HTMLLocation}} · 各时间包含 UTC 偏移 / UTC offsets included</p>
 <p>设备 / Device: {{scope .Filters.DeviceID}}<br>开始时间（含）/ Since (inclusive): {{scope .Filters.Since}}<br>结束时间（不含）/ Until (exclusive): {{scope .Filters.Until}}</p>

@@ -1,11 +1,11 @@
 #!/bin/sh
-# Builds libusb from its release source for the oldest macOS VoCat supports.
+# Builds libusb from its release source for the oldest macOS Voneko supports.
 # Homebrew's libusb only targets the macOS it was bottled for.
 #
-#   macos/scripts/build-libusb.sh             → macos/VoCat/.build/libusb/{include,lib}
+#   macos/scripts/build-libusb.sh             → macos/Voneko/.build/libusb/{include,lib}
 #
 # Environment:
-#   VOCAT_LIBUSB_BUILD_HOST   ssh host to compile on (default: this Mac). It needs
+#   VONEKO_LIBUSB_BUILD_HOST   ssh host to compile on (default: this Mac). It needs
 #                             the same architecture and Xcode or its command line tools.
 #   MACOSX_DEPLOYMENT_TARGET  oldest macOS to support (default 15.0)
 #
@@ -46,10 +46,10 @@ if [ "${1:-}" = --tar ]; then
 fi
 
 here=$(cd "$(dirname "$0")" && pwd)
-out=$(cd "$here/../VoCat" && pwd)/.build/libusb
+out=$(cd "$here/../Voneko" && pwd)/.build/libusb
 target=${MACOSX_DEPLOYMENT_TARGET:-15.0}
 arch=$(uname -m)
-host=${VOCAT_LIBUSB_BUILD_HOST:-}
+host=${VONEKO_LIBUSB_BUILD_HOST:-}
 stamp="$version $sha256 $target $arch $out"
 [ "$(cat "$out/.stamp" 2>/dev/null || true)" = "$stamp" ] && exit 0
 

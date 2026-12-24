@@ -27,7 +27,7 @@ type echoOutput struct {
 func serveTestMCP(t *testing.T) string {
 	t.Helper()
 	newServer := func(withWrite bool) *mcp.Server {
-		server := mcp.NewServer(&mcp.Implementation{Name: "vocat", Version: "test"}, nil)
+		server := mcp.NewServer(&mcp.Implementation{Name: "voneko", Version: "test"}, nil)
 		mcp.AddTool(server, &mcp.Tool{Name: "echo"}, func(_ context.Context, _ *mcp.CallToolRequest, input echoInput) (*mcp.CallToolResult, echoOutput, error) {
 			return nil, echoOutput{Text: input.Text}, nil
 		})
@@ -43,7 +43,7 @@ func serveTestMCP(t *testing.T) string {
 	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return full }, nil))
 	mux.Handle("/mcp/readonly", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return readOnly }, nil))
 
-	socketPath := filepath.Join(shortTempDir(t), "run", "vocatd.sock")
+	socketPath := filepath.Join(shortTempDir(t), "run", "vonekod.sock")
 	listener, err := listenUnix(socketPath)
 	if err != nil {
 		t.Fatal(err)

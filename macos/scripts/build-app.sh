@@ -1,31 +1,31 @@
 #!/bin/sh
-# Builds VoCat.app: the SwiftUI app, the Go daemon (vocat) and privileged
-# helper (vocat-netd), libusb, the launchd plists SMAppService registers, and
+# Builds Voneko.app: the SwiftUI app, the Go daemon (voneko) and privileged
+# helper (voneko-netd), libusb, the launchd plists SMAppService registers, and
 # the licence files. Everything is signed inside out.
 #
-#   macos/scripts/build-app.sh [debug|release]      → macos/VoCat/.build/VoCat.app
+#   macos/scripts/build-app.sh [debug|release]      → macos/Voneko/.build/Voneko.app
 #
 # Environment:
-#   VOCAT_SIGN_IDENTITY  codesign identity. Default: the first "Developer ID
+#   VONEKO_SIGN_IDENTITY  codesign identity. Default: the first "Developer ID
 #                        Application" identity, else "Apple Development", else
 #                        ad-hoc ("-"). An ad-hoc helper refuses to start without
 #                        -allow-uid, so background services need a real identity.
-#   VOCAT_VERSION        version string (default 0.1.0-dev)
+#   VONEKO_VERSION        version string (default 0.1.0-dev)
 #
-#   VOCAT_LIBUSB_BUILD_HOST  ssh host to compile libusb on (see build-libusb.sh)
+#   VONEKO_LIBUSB_BUILD_HOST  ssh host to compile libusb on (see build-libusb.sh)
 #
 # Builds for this Mac's architecture only.
 set -eu
 config=${1:-debug}
 case $config in debug | release) ;; *) echo "usage: $0 [debug|release]" >&2; exit 2 ;; esac
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-package=$repo/macos/VoCat
-version=${VOCAT_VERSION:-0.1.0-dev}
-# Oldest macOS the bundle runs on; keep in step with VoCat/Package.swift.
+package=$repo/macos/Voneko
+version=${VONEKO_VERSION:-0.1.0-dev}
+# Oldest macOS the bundle runs on; keep in step with Voneko/Package.swift.
 min_macos=15.0
 build_number=$(git -C "$repo" rev-list --count HEAD 2>/dev/null || echo 1)
 
-identity=${VOCAT_SIGN_IDENTITY:-}
+identity=${VONEKO_SIGN_IDENTITY:-}
 if [ -z "$identity" ]; then
 	identities=$(security find-identity -v -p codesigning 2>/dev/null || true)
 	if echo "$identities" | grep -q '"Developer ID Application'; then
@@ -38,7 +38,7 @@ if [ -z "$identity" ]; then
 fi
 
 # SwiftUI app.
-(cd "$package" && swift build -c "$config" --product VoCat)
+(cd "$package" && swift build -c "$config" --product Voneko)
 bin=$(cd "$package" && swift build -c "$config" --show-bin-path)
 
 # libusb, built for min_macos.
@@ -54,21 +54,21 @@ export PKG_CONFIG_PATH="$package/.build/libusb/lib/pkgconfig"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 ldflags="-X vocat/internal/buildinfo.Version=$version -X vocat/internal/buildinfo.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-(cd "$repo" && CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$stage/vocat" ./cmd/vocat)
-(cd "$repo" && CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$stage/vocat-netd" ./cmd/vocat-netd)
+(cd "$repo" && CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$stage/voneko" ./cmd/vocat)
+(cd "$repo" && CGO_ENABLED=1 go build -trimpath -ldflags "$ldflags" -o "$stage/voneko-netd" ./cmd/voneko-netd)
 
-app=$package/.build/VoCat.app
+app=$package/.build/Voneko.app
 contents=$app/Contents
 rm -rf "$app"
 mkdir -p "$contents/MacOS" "$contents/Helpers" "$contents/Frameworks" "$contents/Resources" \
 	"$contents/Library/LaunchAgents" "$contents/Library/LaunchDaemons"
-cp "$bin/VoCat" "$contents/MacOS/VoCat"
-cp "$stage/vocat" "$contents/Helpers/vocat"
-cp "$stage/vocat-netd" "$contents/Helpers/vocat-netd"
+cp "$bin/Voneko" "$contents/MacOS/Voneko"
+cp "$stage/voneko" "$contents/Helpers/voneko"
+cp "$stage/voneko-netd" "$contents/Helpers/voneko-netd"
 # Compile the string catalog into the main bundle, where SwiftUI looks up
 # strings. (Only Swift Build compiles it; the native build system copies the
 # raw catalog.)
-xcrun xcstringstool compile "$package/Sources/VoCat/Resources/Localizable.xcstrings" --output-directory "$contents/Resources"
+xcrun xcstringstool compile "$package/Sources/Voneko/Resources/Localizable.xcstrings" --output-directory "$contents/Resources"
 ls -d "$contents/Resources/"*.lproj >/dev/null
 # Compile the app icon: Assets.car holds the layered icon for macOS 26 and later,
 # AppIcon.icns the flat one for macOS 15.
@@ -79,21 +79,21 @@ xcrun actool "$package/AppIcon.icon" --compile "$contents/Resources" --app-icon 
 for f in Assets.car AppIcon.icns; do
 	test -e "$contents/Resources/$f" || { echo "actool did not produce $f" >&2; exit 1; }
 done
-cp "$repo/macos/launchd/bundle/com.vocat.agent.plist" "$contents/Library/LaunchAgents/"
-cp "$repo/macos/launchd/bundle/com.vocat.netd.plist" "$contents/Library/LaunchDaemons/"
+cp "$repo/macos/launchd/bundle/com.thekanojyo.voneko.agent.plist" "$contents/Library/LaunchAgents/"
+cp "$repo/macos/launchd/bundle/com.thekanojyo.voneko.netd.plist" "$contents/Library/LaunchDaemons/"
 mkdir -p "$contents/Resources/Licenses"
 cp "$repo/LICENSE" "$repo/NOTICE" "$contents/Resources/Licenses/"
 cp "$repo/LICENSES/"* "$contents/Resources/Licenses/"
 
-# libusb is LGPL-2.1: ship it as a separate dylib that vocat loads from the
+# libusb is LGPL-2.1: ship it as a separate dylib that voneko loads from the
 # bundle, so it can be replaced.
-libusb=$(otool -L "$contents/Helpers/vocat" | awk '/libusb/ {print $1}')
+libusb=$(otool -L "$contents/Helpers/voneko" | awk '/libusb/ {print $1}')
 if [ -n "$libusb" ]; then
 	name=$(basename "$libusb")
 	cp "$libusb" "$contents/Frameworks/$name"
 	chmod u+w "$contents/Frameworks/$name"
 	install_name_tool -id "@rpath/$name" "$contents/Frameworks/$name"
-	install_name_tool -change "$libusb" "@executable_path/../Frameworks/$name" "$contents/Helpers/vocat"
+	install_name_tool -change "$libusb" "@executable_path/../Frameworks/$name" "$contents/Helpers/voneko"
 fi
 
 cat >"$contents/Info.plist" <<PLIST
@@ -101,10 +101,10 @@ cat >"$contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleIdentifier</key><string>com.vocat.app</string>
-	<key>CFBundleName</key><string>VoCat</string>
-	<key>CFBundleDisplayName</key><string>VoCat</string>
-	<key>CFBundleExecutable</key><string>VoCat</string>
+	<key>CFBundleIdentifier</key><string>com.thekanojyo.voneko.app</string>
+	<key>CFBundleName</key><string>Voneko</string>
+	<key>CFBundleDisplayName</key><string>Voneko</string>
+	<key>CFBundleExecutable</key><string>Voneko</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleIconName</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
@@ -115,7 +115,7 @@ cat >"$contents/Info.plist" <<PLIST
 	<key>LSMinimumSystemVersion</key><string>$min_macos</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key><true/>
-	<key>NSHumanReadableCopyright</key><string>Licensed under the terms in Contents/Resources/Licenses.</string>
+	<key>NSHumanReadableCopyright</key><string>Unofficial project based on VoCat, © 2026 Vocat Project Authors. Not affiliated with or endorsed by them. Licensed under the terms in Contents/Resources/Licenses.</string>
 </dict>
 </plist>
 PLIST
@@ -143,9 +143,9 @@ sign() { codesign --force --sign "$identity" $options $timestamp "$@"; }
 for dylib in "$contents/Frameworks/"*.dylib; do
 	[ -e "$dylib" ] && sign "$dylib"
 done
-sign --identifier com.vocat.agent "$contents/Helpers/vocat"
-sign --identifier com.vocat.netd "$contents/Helpers/vocat-netd"
-sign --identifier com.vocat.app "$app"
+sign --identifier com.thekanojyo.voneko.agent "$contents/Helpers/voneko"
+sign --identifier com.thekanojyo.voneko.netd "$contents/Helpers/voneko-netd"
+sign --identifier com.thekanojyo.voneko.app "$app"
 codesign --verify --strict --deep "$app"
 
 team=$(codesign -dv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')

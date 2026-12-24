@@ -34,7 +34,7 @@ func write(t *testing.T, path, content string) {
 
 func TestFiresWhenReplacedLikeAnAppUpdate(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "vocat")
+	path := filepath.Join(dir, "voneko")
 	write(t, path, "old")
 	fired, _ := watch(t, path)
 	time.Sleep(30 * time.Millisecond)
@@ -59,7 +59,7 @@ func TestFiresWhenReplacedLikeAnAppUpdate(t *testing.T) {
 }
 
 func TestQuietWhileUnchanged(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "vocat")
+	path := filepath.Join(t.TempDir(), "voneko")
 	write(t, path, "same")
 	fired, _ := watch(t, path)
 	select {
@@ -70,12 +70,12 @@ func TestQuietWhileUnchanged(t *testing.T) {
 }
 
 func TestLaunchdService(t *testing.T) {
-	t.Setenv("XPC_SERVICE_NAME", "com.vocat.agent")
-	if !LaunchdService("com.vocat.agent") || LaunchdService("com.vocat.netd") {
+	t.Setenv("XPC_SERVICE_NAME", "com.thekanojyo.voneko.agent")
+	if !LaunchdService("com.thekanojyo.voneko.agent") || LaunchdService("com.thekanojyo.voneko.netd") {
 		t.Fatal("label match")
 	}
 	t.Setenv("XPC_SERVICE_NAME", "")
-	if LaunchdService("com.vocat.agent") {
+	if LaunchdService("com.thekanojyo.voneko.agent") {
 		t.Fatal("matched without launchd")
 	}
 }

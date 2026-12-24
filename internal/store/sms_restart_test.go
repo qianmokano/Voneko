@@ -10,7 +10,7 @@ import (
 
 func TestLongSMSReassemblySurvivesServiceRestart(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "vocat.db")
+	path := filepath.Join(t.TempDir(), "voneko.db")
 	const (
 		deviceID = "dajiang"
 		imei     = "867394042309830"
@@ -79,7 +79,7 @@ func TestLongSMSReassemblySurvivesServiceRestart(t *testing.T) {
 
 func TestMultipartDeliveryReportsSurviveServiceRestart(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "vocat.db")
+	path := filepath.Join(t.TempDir(), "voneko.db")
 	database, err := Open(ctx, path)
 	if err != nil {
 		t.Fatal(err)

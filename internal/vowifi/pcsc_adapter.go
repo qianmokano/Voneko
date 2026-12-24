@@ -31,7 +31,7 @@ var (
 
 func NewPCSCAdapter(service *pcsc.Service, resolver PCSCBindingResolver) (*PCSCAdapter, error) {
 	if service == nil || resolver == nil {
-		return nil, errors.New("vocat: PC/SC service and reader resolver are required")
+		return nil, errors.New("voneko: PC/SC service and reader resolver are required")
 	}
 	return &PCSCAdapter{service: service, resolve: resolver, bindings: make(map[string]string)}, nil
 }
@@ -46,7 +46,7 @@ func (adapter *PCSCAdapter) ReadIdentity(ctx context.Context, deviceID string) (
 		return SIMIdentity{}, fmt.Errorf("read USB SIM identity: %w", err)
 	}
 	if len(identity.IMSI) < 5 {
-		return SIMIdentity{}, errors.New("vocat: USB SIM reader returned an invalid IMSI")
+		return SIMIdentity{}, errors.New("voneko: USB SIM reader returned an invalid IMSI")
 	}
 	adapter.mu.Lock()
 	adapter.bindings[identity.ICCID] = strings.TrimSpace(deviceID)
@@ -62,7 +62,7 @@ func (adapter *PCSCAdapter) ReadIdentity(ctx context.Context, deviceID string) (
 		return SIMIdentity{}, ErrEC20MNCUnavailable
 	}
 	if len(identity.IMSI) < 3+mncLength {
-		return SIMIdentity{}, errors.New("vocat: USB SIM IMSI is shorter than its EF_AD home PLMN")
+		return SIMIdentity{}, errors.New("voneko: USB SIM IMSI is shorter than its EF_AD home PLMN")
 	}
 	return applyAssignedCarrierRoute(SIMIdentity{
 		ICCID: identity.ICCID, IMSI: identity.IMSI,
@@ -81,7 +81,7 @@ func (adapter *PCSCAdapter) ReadSMSCenter(ctx context.Context, deviceID string) 
 		return "", err
 	}
 	if strings.TrimSpace(identity.SMSC) == "" {
-		return "", errors.New("vocat: USB SIM does not expose a service-centre address")
+		return "", errors.New("voneko: USB SIM does not expose a service-centre address")
 	}
 	return identity.SMSC, nil
 }

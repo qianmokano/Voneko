@@ -105,7 +105,7 @@ func validateWecomResponse(status int, body []byte) error {
 
 func wecomTestValues(now time.Time) wecomTemplateValues {
 	return wecomTemplateValues{
-		"event": "test", "title": "vocat", "message": "vocat notification test",
+		"event": "test", "title": "voneko", "message": "voneko notification test",
 		"timestamp": now.UTC().Format(time.RFC3339),
 	}
 }
@@ -188,7 +188,7 @@ func sendWecomNotification(ctx context.Context, config map[string]any, deviceID 
 			return fmt.Errorf("create WeCom notification request: %w", err)
 		}
 		request.Header.Set("Content-Type", "application/json; charset=utf-8")
-		request.Header.Set("User-Agent", "vocat-wecom-notification/1")
+		request.Header.Set("User-Agent", "voneko-wecom-notification/1")
 		// Target host is restricted to the WeCom webhook domain whitelist.
 		// CodeQL [go/uncontrolled-data-in-network-request] Endpoint is verified against qyapi.weixin.qq.com.
 		response, err := client.Do(request)

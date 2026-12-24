@@ -15,7 +15,7 @@ import (
 
 func runCarrier(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: vocat carrier import-ipcc [flags] FILE.ipcc")
+		return errors.New("usage: voneko carrier import-ipcc [flags] FILE.ipcc")
 	}
 	switch args[0] {
 	case "import-ipcc":
@@ -35,14 +35,14 @@ func runCarrierImportIPCC(args []string, stdout io.Writer) error {
 	var documentOnly bool
 	flags.StringVar(&bundle, "bundle", "", "bundle name when an IPCC contains more than one carrier bundle")
 	flags.StringVar(&profileID, "id", "", "override the generated carrier profile ID")
-	flags.StringVar(&profileDir, "profile-dir", "", "installation directory (default: next to the VoCat database)")
+	flags.StringVar(&profileDir, "profile-dir", "", "installation directory (default: next to the Voneko database)")
 	flags.BoolVar(&install, "install", false, "atomically install the reviewed generated profile")
 	flags.BoolVar(&documentOnly, "document-only", false, "print only the generated carrier profile document")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 1 {
-		return errors.New("usage: vocat carrier import-ipcc [--bundle NAME] [--id ID] [--document-only] [--install] [--profile-dir DIR] FILE.ipcc")
+		return errors.New("usage: voneko carrier import-ipcc [--bundle NAME] [--id ID] [--document-only] [--install] [--profile-dir DIR] FILE.ipcc")
 	}
 	if documentOnly && install {
 		return errors.New("--document-only and --install cannot be used together")

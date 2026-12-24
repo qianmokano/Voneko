@@ -166,7 +166,7 @@ func validateLarkWebhookURL(ctx context.Context, raw string) (*url.URL, error) {
 
 func larkTestValues(now time.Time) larkTemplateValues {
 	return larkTemplateValues{
-		"event": "test", "title": "vocat", "message": "vocat notification test",
+		"event": "test", "title": "voneko", "message": "voneko notification test",
 		"timestamp": now.UTC().Format(time.RFC3339),
 	}
 }
@@ -267,7 +267,7 @@ func postLarkNotification(ctx context.Context, client *http.Client, endpoint str
 		return fmt.Errorf("create Lark notification request: %w", err)
 	}
 	request.Header.Set("Content-Type", "application/json; charset=utf-8")
-	request.Header.Set("User-Agent", "vocat-lark-notification/1")
+	request.Header.Set("User-Agent", "voneko-lark-notification/1")
 	// Target host is restricted to the Lark/Feishu webhook domain whitelist.
 	// CodeQL [go/uncontrolled-data-in-network-request] Endpoint is verified against open.feishu.cn / open.larksuite.com.
 	response, err := client.Do(request)

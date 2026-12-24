@@ -9,7 +9,7 @@ import (
 )
 
 func TestWritePlainTextMailEncodesUntrustedContent(t *testing.T) {
-	from, err := parseMailAddress("VoCat Alerts <alerts@example.com>")
+	from, err := parseMailAddress("Voneko Alerts <alerts@example.com>")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,13 +21,13 @@ import (
 // selects the command dialect those flows parameterize on.
 
 var (
-	ErrATSIMNotReady       = errors.New("vocat: modem SIM is not ready")
-	ErrATMNCUnavailable    = errors.New("vocat: modem SIM does not expose an explicit MNC length")
-	ErrATApplicationAbsent = errors.New("vocat: modem has no usable USIM or ISIM application")
-	ErrATIdentityChanged   = errors.New("vocat: modem SIM identity changed during authentication")
-	ErrATAKACommand        = errors.New("vocat: modem USIM AUTHENTICATE command failed")
-	ErrATAKAResponse       = errors.New("vocat: modem returned an invalid USIM AUTHENTICATE response")
-	ErrATAKAMACFailure     = errors.New("vocat: modem USIM rejected the network authentication token")
+	ErrATSIMNotReady       = errors.New("voneko: modem SIM is not ready")
+	ErrATMNCUnavailable    = errors.New("voneko: modem SIM does not expose an explicit MNC length")
+	ErrATApplicationAbsent = errors.New("voneko: modem has no usable USIM or ISIM application")
+	ErrATIdentityChanged   = errors.New("voneko: modem SIM identity changed during authentication")
+	ErrATAKACommand        = errors.New("voneko: modem USIM AUTHENTICATE command failed")
+	ErrATAKAResponse       = errors.New("voneko: modem returned an invalid USIM AUTHENTICATE response")
+	ErrATAKAMACFailure     = errors.New("voneko: modem USIM rejected the network authentication token")
 )
 
 const (
@@ -128,10 +128,10 @@ func newATModemAdapter(
 	vendor ATVendorProfile,
 ) (*atModemAdapter, error) {
 	if executor == nil {
-		return nil, errors.New("vocat: AT executor is required")
+		return nil, errors.New("voneko: AT executor is required")
 	}
 	if vendor.Name == "" || len(vendor.ICCIDCommands) == 0 || len(vendor.ICCIDPrefixes) == 0 {
-		return nil, errors.New("vocat: AT adapter vendor profile is incomplete")
+		return nil, errors.New("voneko: AT adapter vendor profile is incomplete")
 	}
 	return &atModemAdapter{
 		executor:    executor,
@@ -148,7 +148,7 @@ func (adapter *atModemAdapter) ReadIdentity(
 ) (SIMIdentity, error) {
 	deviceID = strings.TrimSpace(deviceID)
 	if deviceID == "" {
-		return SIMIdentity{}, errors.New("vocat: device ID is required")
+		return SIMIdentity{}, errors.New("voneko: device ID is required")
 	}
 
 	pin, err := adapter.execute(ctx, deviceID, "AT+CPIN?")
@@ -165,7 +165,7 @@ func (adapter *atModemAdapter) ReadIdentity(
 	}
 	imsi := digitIdentifier(imsiResponse, []string{"+CIMI:"}, 10, 18)
 	if imsi == "" {
-		return SIMIdentity{}, errors.New("vocat: modem returned no valid IMSI")
+		return SIMIdentity{}, errors.New("voneko: modem returned no valid IMSI")
 	}
 	iccid, err := adapter.readICCID(ctx, deviceID)
 	if err != nil {
@@ -185,7 +185,7 @@ func (adapter *atModemAdapter) ReadIdentity(
 		imei = modem.ParseIMEI(imeiResponse)
 	}
 	if imei == "" {
-		return SIMIdentity{}, errors.New("vocat: modem returned no valid IMEI")
+		return SIMIdentity{}, errors.New("voneko: modem returned no valid IMEI")
 	}
 
 	homeMCC, homeMNC, err := adapter.readHomePLMN(
@@ -232,12 +232,12 @@ func (adapter *atModemAdapter) ReadSMSCenter(ctx context.Context, deviceID strin
 	}
 	fields := parseCSV(valueAfterATPrefix(response, "+CSCA:"))
 	if len(fields) == 0 {
-		return "", errors.New("vocat: modem returned no SMS service-centre address")
+		return "", errors.New("voneko: modem returned no SMS service-centre address")
 	}
 	value := strings.Trim(strings.TrimSpace(fields[0]), `"`)
 	digits := strings.TrimPrefix(value, "+")
 	if !validDigits(digits, 3, 20) {
-		return "", errors.New("vocat: modem returned an invalid SMS service-centre address")
+		return "", errors.New("voneko: modem returned an invalid SMS service-centre address")
 	}
 	return value, nil
 }
@@ -257,7 +257,7 @@ func (adapter *atModemAdapter) readHomePLMN(
 	if efErr == nil {
 		if len(imsi) < 3+mncLength {
 			return "", "", errors.New(
-				"vocat: IMSI is shorter than the EF_AD home PLMN",
+				"voneko: IMSI is shorter than the EF_AD home PLMN",
 			)
 		}
 		return imsi[:3], imsi[3 : 3+mncLength], nil
@@ -310,7 +310,7 @@ func (adapter *atModemAdapter) readEHPLMN(
 		}
 	}
 	if lastErr == nil {
-		lastErr = errors.New("vocat: EF_EHPLMN is empty or unavailable")
+		lastErr = errors.New("voneko: EF_EHPLMN is empty or unavailable")
 	}
 	return nil, lastErr
 }
@@ -821,7 +821,7 @@ func (adapter *atModemAdapter) StopCellularData(
 		return err
 	}
 	if len(remaining) != 0 {
-		return errors.New("vocat: cellular data remained active")
+		return errors.New("voneko: cellular data remained active")
 	}
 	return nil
 }
@@ -844,7 +844,7 @@ func (adapter *atModemAdapter) EnterVoWiFiRFOff(
 		return err
 	}
 	if mode != 4 {
-		return fmt.Errorf("vocat: modem reported CFUN=%d after RF-off request", mode)
+		return fmt.Errorf("voneko: modem reported CFUN=%d after RF-off request", mode)
 	}
 	return nil
 }
@@ -855,7 +855,7 @@ func (adapter *atModemAdapter) Restore(
 	snapshot RadioSnapshot,
 ) error {
 	if snapshot.OperatingMode < 0 {
-		return errors.New("vocat: invalid radio snapshot")
+		return errors.New("voneko: invalid radio snapshot")
 	}
 	targetMode := snapshot.OperatingMode
 	if snapshot.PureAirplanePolicy {
@@ -883,7 +883,7 @@ func (adapter *atModemAdapter) Restore(
 	}
 	if currentMode != targetMode {
 		return fmt.Errorf(
-			"vocat: restore reported CFUN=%d, expected %d",
+			"voneko: restore reported CFUN=%d, expected %d",
 			currentMode,
 			targetMode,
 		)
@@ -894,13 +894,13 @@ func (adapter *atModemAdapter) Restore(
 	adapter.mu.Unlock()
 	if !found {
 		if snapshot.CellularDataEnabled {
-			return errors.New("vocat: PDP restore evidence is unavailable")
+			return errors.New("voneko: PDP restore evidence is unavailable")
 		}
 		checkpoint.activeCIDs = nil
 	}
 	if (snapshot.OperatingMode == 0 || snapshot.OperatingMode == 4) &&
 		len(checkpoint.activeCIDs) > 0 {
-		return errors.New("vocat: snapshot has active data in RF-off mode")
+		return errors.New("voneko: snapshot has active data in RF-off mode")
 	}
 	desiredCIDs := checkpoint.activeCIDs
 	if !adapter.options.RestoreCellularData || targetMode == 0 || targetMode == 4 {
@@ -962,7 +962,7 @@ func (adapter *atModemAdapter) reconcileActiveCIDs(
 	}
 	if !sameIntegers(verified, desired) {
 		return fmt.Errorf(
-			"vocat: PDP restore mismatch: active contexts %v",
+			"voneko: PDP restore mismatch: active contexts %v",
 			verified,
 		)
 	}
@@ -980,11 +980,11 @@ func (adapter *atModemAdapter) readOperatingMode(
 	value := valueAfterATPrefix(response, "+CFUN:")
 	fields := parseCSV(value)
 	if len(fields) == 0 {
-		return 0, errors.New("vocat: modem returned no CFUN mode")
+		return 0, errors.New("voneko: modem returned no CFUN mode")
 	}
 	mode, err := strconv.Atoi(fields[0])
 	if err != nil || mode < 0 {
-		return 0, errors.New("vocat: modem returned an invalid CFUN mode")
+		return 0, errors.New("voneko: modem returned an invalid CFUN mode")
 	}
 	return mode, nil
 }
@@ -1005,12 +1005,12 @@ func (adapter *atModemAdapter) readActiveCIDs(
 		}
 		fields := parseCSV(strings.TrimSpace(line[len("+CGACT:"):]))
 		if len(fields) < 2 {
-			return nil, errors.New("vocat: modem returned an invalid CGACT record")
+			return nil, errors.New("voneko: modem returned an invalid CGACT record")
 		}
 		cid, cidErr := strconv.Atoi(fields[0])
 		state, stateErr := strconv.Atoi(fields[1])
 		if cidErr != nil || stateErr != nil || cid <= 0 || (state != 0 && state != 1) {
-			return nil, errors.New("vocat: modem returned an invalid CGACT record")
+			return nil, errors.New("voneko: modem returned an invalid CGACT record")
 		}
 		if state == 1 {
 			active = append(active, cid)
@@ -1055,7 +1055,7 @@ func (adapter *atModemAdapter) bindingFor(
 	binding, ok := adapter.bindings[iccid]
 	adapter.mu.Unlock()
 	if !ok || iccid == "" {
-		return atSIMBinding{}, errors.New("vocat: SIM identity is not bound to a device")
+		return atSIMBinding{}, errors.New("voneko: SIM identity is not bound to a device")
 	}
 	if strings.TrimSpace(identity.IMSI) != binding.imsi {
 		return atSIMBinding{}, ErrATIdentityChanged
@@ -1176,7 +1176,7 @@ func (adapter *atModemAdapter) discoverBasicApplicationAID(
 			return err
 		}
 		if status != 0x9000 {
-			return fmt.Errorf("vocat: basic-channel SELECT returned %04X", status)
+			return fmt.Errorf("voneko: basic-channel SELECT returned %04X", status)
 		}
 		return nil
 	}
@@ -1229,7 +1229,7 @@ func (adapter *atModemAdapter) openLogicalChannel(
 	}
 	channel, err := modem.ParseCCHOChannel(response)
 	if err != nil {
-		return 0, errors.New("vocat: modem returned an invalid logical channel")
+		return 0, errors.New("voneko: modem returned an invalid logical channel")
 	}
 	return channel, nil
 }
@@ -1268,7 +1268,7 @@ func (adapter *atModemAdapter) selectBasicApplication(
 ) error {
 	aidBytes, err := hex.DecodeString(aid)
 	if err != nil || len(aidBytes) == 0 || len(aidBytes) > 255 {
-		return errors.New("vocat: invalid USIM application identifier")
+		return errors.New("voneko: invalid USIM application identifier")
 	}
 	// SELECT by DF name, request the first/only matching application and FCP.
 	apdu := []byte{0x00, 0xa4, 0x04, 0x04, byte(len(aidBytes))}
@@ -1283,7 +1283,7 @@ func (adapter *atModemAdapter) selectBasicApplication(
 	}
 	if status != 0x9000 {
 		return fmt.Errorf(
-			"vocat: basic-channel SELECT returned %04X",
+			"voneko: basic-channel SELECT returned %04X",
 			status,
 		)
 	}
@@ -1296,14 +1296,14 @@ func (adapter *atModemAdapter) transmitBasicAPDU(
 	apdu []byte,
 ) ([]byte, error) {
 	if len(apdu) == 0 || len(apdu) > 261 {
-		return nil, errors.New("vocat: invalid APDU length")
+		return nil, errors.New("voneko: invalid APDU length")
 	}
 	var collected []byte
 	current := append([]byte(nil), apdu...)
 	for exchange := 0; exchange < 4; exchange++ {
 		raw, err := adapter.executor.ExecuteAPDU(ctx, deviceID, modem.APDUCSIM, 0, current)
 		if err != nil {
-			return nil, errors.New("vocat: CSIM exchange failed")
+			return nil, errors.New("voneko: CSIM exchange failed")
 		}
 		body, status, err := splitAPDUStatus(raw)
 		if err != nil {
@@ -1314,7 +1314,7 @@ func (adapter *atModemAdapter) transmitBasicAPDU(
 			// The UICC knows the exact response length. Retry the original APDU
 			// with the advised Le without retaining the procedure response.
 			if len(current) < 5 {
-				return nil, errors.New("vocat: APDU cannot apply corrected response length")
+				return nil, errors.New("voneko: APDU cannot apply corrected response length")
 			}
 			current[len(current)-1] = byte(status)
 			continue
@@ -1327,7 +1327,7 @@ func (adapter *atModemAdapter) transmitBasicAPDU(
 		// GET RESPONSE on the same basic channel. Le=0 means 256 bytes.
 		current = []byte{0x00, 0xc0, 0x00, 0x00, byte(status)}
 	}
-	return nil, errors.New("vocat: APDU response chaining exceeded limit")
+	return nil, errors.New("voneko: APDU response chaining exceeded limit")
 }
 
 func (adapter *atModemAdapter) transmitLogicalAPDU(
@@ -1369,7 +1369,7 @@ func (adapter *atModemAdapter) transmitLogicalAPDU(
 
 func splitAPDUStatus(raw []byte) ([]byte, uint16, error) {
 	if len(raw) < 2 {
-		return nil, 0, errors.New("vocat: APDU has no status word")
+		return nil, 0, errors.New("voneko: APDU has no status word")
 	}
 	status := uint16(raw[len(raw)-2])<<8 | uint16(raw[len(raw)-1])
 	return raw[:len(raw)-2], status, nil
