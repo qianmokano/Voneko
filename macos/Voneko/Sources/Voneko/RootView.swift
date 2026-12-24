@@ -2,7 +2,7 @@ import SwiftUI
 import VonekoKit
 
 enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
-    case overview, devices, sms, automaticTasks, proxy, exportProxy, logs, extensions, settings
+    case overview, devices, sms, calls, automaticTasks, proxy, exportProxy, logs, extensions, settings
 
     var id: Self { self }
 
@@ -11,6 +11,7 @@ enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
         case .overview: "概览"
         case .devices: "设备"
         case .sms: "短信"
+        case .calls: "来电"
         case .automaticTasks: "自动任务"
         case .proxy: "代理"
         case .exportProxy: "导出代理"
@@ -25,6 +26,7 @@ enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
         case .overview: "gauge.with.dots.needle.33percent"
         case .devices: "simcard"
         case .sms: "message"
+        case .calls: "phone.arrow.down.left"
         case .automaticTasks: "clock.arrow.2.circlepath"
         case .proxy: "network"
         case .exportProxy: "point.3.connected.trianglepath.dotted"
@@ -35,7 +37,7 @@ enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
     }
 
     static var sections: [(LocalizedStringKey, [SidebarItem])] { [
-        ("监控", [.overview, .devices, .sms]),
+        ("监控", [.overview, .devices, .sms, .calls]),
         ("网络", [.automaticTasks, .proxy, .exportProxy]),
         ("系统", [.logs, .extensions, .settings]),
     ] }
@@ -148,6 +150,7 @@ struct RootView: View {
         case .overview: OverviewView()
         case .devices: DevicesView(path: $path)
         case .sms: SMSView(path: $path)
+        case .calls: CallsView(path: $path)
         case .automaticTasks: AutomaticTasksView(path: $path)
         case .proxy: ProxyView()
         case .exportProxy: ExportProxyView()

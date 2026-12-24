@@ -153,6 +153,8 @@ struct SaveBar: View {
     let error: String?
     let notice: String?
     var revert: (() -> Void)?
+    /// Off while the edited values could not be saved.
+    var canSave = true
     let save: () -> Void
 
     var body: some View {
@@ -172,7 +174,7 @@ struct SaveBar: View {
                     }
                     Button(saving ? "正在保存…" : "保存", action: save)
                         .vonekoButton(prominent: true)
-                        .disabled(!dirty || saving)
+                        .disabled(!dirty || saving || !canSave)
                         .keyboardShortcut("s")
                 }
             }
@@ -278,6 +280,19 @@ struct MessagingSettingsView: View {
                     Toggle(isOn: binding.autoClearModemStorage) {
                         Text("自动清理模组短信存储")
                         Text("短信保存到 Voneko 后从 SIM/模组中删除，避免存储写满后无法收信。")
+                    }
+                    if let enabled = Binding(binding.autoDeleteOtpEnabled), let minutes = Binding(binding.autoDeleteOtpTtlMinutes) {
+                        Toggle(isOn: enabled) {
+                            Text("自动删除验证码短信")
+                            Text("只删除收到的验证码短信。保存后，已经超时的会立即删除，无法恢复。")
+                        }
+                        if enabled.wrappedValue {
+                            Picker("收到多久后删除", selection: minutes) {
+                                ForEach(([10, 60, 360, 1440, 10080, 43200] + [minutes.wrappedValue]).uniqued(), id: \.self) { value in
+                                    Text(Duration.seconds(value * 60), format: .units(allowed: [.days, .hours, .minutes], width: .wide)).tag(value)
+                                }
+                            }
+                        }
                     }
                 } else if sms.error == nil {
                     LoadingRow()

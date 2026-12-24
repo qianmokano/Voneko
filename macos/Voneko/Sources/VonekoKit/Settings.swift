@@ -2,6 +2,11 @@ import Foundation
 
 public struct SMSSettings: Codable, Sendable, Equatable {
     public var autoClearModemStorage: Bool
+    /// Delete received one-time codes after a while. Both are nil when the
+    /// daemon could not read the setting.
+    public var autoDeleteOtpEnabled: Bool?
+    /// 5 minutes to 30 days.
+    public var autoDeleteOtpTtlMinutes: Int?
 }
 
 public struct VoWiFiSettings: Codable, Sendable, Equatable {
