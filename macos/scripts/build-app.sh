@@ -12,13 +12,17 @@
 #                        -allow-uid, so background services need a real identity.
 #   VOCAT_VERSION        version string (default 0.1.0-dev)
 #
-# Builds for this Mac's architecture only: Homebrew's libusb is single-arch.
+#   VOCAT_LIBUSB_BUILD_HOST  ssh host to compile libusb on (see build-libusb.sh)
+#
+# Builds for this Mac's architecture only.
 set -eu
 config=${1:-debug}
 case $config in debug | release) ;; *) echo "usage: $0 [debug|release]" >&2; exit 2 ;; esac
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 package=$repo/macos/VoCat
 version=${VOCAT_VERSION:-0.1.0-dev}
+# Oldest macOS the bundle runs on; keep in step with VoCat/Package.swift.
+min_macos=15.0
 build_number=$(git -C "$repo" rev-list --count HEAD 2>/dev/null || echo 1)
 
 identity=${VOCAT_SIGN_IDENTITY:-}
@@ -37,7 +41,16 @@ fi
 (cd "$package" && swift build -c "$config" --product VoCat)
 bin=$(cd "$package" && swift build -c "$config" --show-bin-path)
 
-# Go binaries.
+# libusb, built for min_macos.
+MACOSX_DEPLOYMENT_TARGET=$min_macos "$repo/macos/scripts/build-libusb.sh"
+
+# Go binaries. The version flags and libusb's location go through CGO_* as well
+# because Go's build cache key covers those, but not MACOSX_DEPLOYMENT_TARGET
+# or what pkg-config returns.
+export MACOSX_DEPLOYMENT_TARGET=$min_macos
+export CGO_CFLAGS="-O2 -g -mmacosx-version-min=$min_macos -Werror=unguarded-availability-new"
+export CGO_LDFLAGS="-O2 -g -mmacosx-version-min=$min_macos '-L$package/.build/libusb/lib'"
+export PKG_CONFIG_PATH="$package/.build/libusb/lib/pkgconfig"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 ldflags="-X vocat/internal/buildinfo.Version=$version -X vocat/internal/buildinfo.BuildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -60,7 +73,7 @@ ls -d "$contents/Resources/"*.lproj >/dev/null
 # Compile the app icon: Assets.car holds the layered icon for macOS 26 and later,
 # AppIcon.icns the flat one for macOS 15.
 xcrun actool "$package/AppIcon.icon" --compile "$contents/Resources" --app-icon AppIcon \
-	--platform macosx --target-device mac --minimum-deployment-target 15.0 \
+	--platform macosx --target-device mac --minimum-deployment-target "$min_macos" \
 	--output-partial-info-plist "$stage/icon.plist" \
 	--output-format human-readable-text --errors --warnings
 for f in Assets.car AppIcon.icns; do
@@ -99,13 +112,23 @@ cat >"$contents/Info.plist" <<PLIST
 	<key>CFBundleVersion</key><string>$build_number</string>
 	<key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
 	<key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
-	<key>LSMinimumSystemVersion</key><string>15.0</string>
+	<key>LSMinimumSystemVersion</key><string>$min_macos</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>Licensed under the terms in Contents/Resources/Licenses.</string>
 </dict>
 </plist>
 PLIST
+
+# Everything in the bundle must run on min_macos.
+for binary in "$contents/MacOS/"* "$contents/Helpers/"* "$contents/Frameworks/"*.dylib; do
+	[ -e "$binary" ] || continue
+	minos=$(vtool -show-build "$binary" | awk '$1 == "minos" {print $2}')
+	if [ "$minos" != "$min_macos" ]; then
+		echo "$binary targets macOS ${minos:-unknown}, want $min_macos" >&2
+		exit 1
+	fi
+done
 
 # Sign inside out. The hardened runtime's library validation needs a team
 # signature, so ad-hoc builds go without it.
