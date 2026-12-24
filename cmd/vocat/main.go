@@ -339,7 +339,7 @@ func main() {
 			}
 		}
 	case "serve":
-		// Explicit foreground daemon (the LaunchAgent runs `vocat serve`).
+		// Explicit foreground daemon (the LaunchAgent runs `voneko serve`).
 		if err := run(logger, logs); err != nil {
 			logger.Error("server stopped", "error", err)
 			os.Exit(1)
@@ -350,7 +350,7 @@ func main() {
 		// stdio MCP bridge onto the daemon's Unix socket. Logs must not touch
 		// stdout, which carries the JSON-RPC stream.
 		if err := runMCPBridge(context.Background(), rest, os.Stdin, os.Stdout, os.Stderr); err != nil {
-			fmt.Fprintf(os.Stderr, "vocat mcp: %v\n", err)
+			fmt.Fprintf(os.Stderr, "voneko mcp: %v\n", err)
 			os.Exit(1)
 		}
 	case "doctor":
@@ -374,7 +374,7 @@ func main() {
 	case "help", "-h", "--help":
 		printUsage(os.Stdout)
 	default:
-		fmt.Fprintf(os.Stderr, "vocat: unknown subcommand %q\n\n", subcommand)
+		fmt.Fprintf(os.Stderr, "voneko: unknown subcommand %q\n\n", subcommand)
 		printUsage(os.Stderr)
 		os.Exit(2)
 	}
@@ -396,10 +396,6 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 	if err != nil {
 		return fmt.Errorf("load configuration: %w", err)
 	}
-	carrierProfileDir := filepath.Join(filepath.Dir(cfg.DatabasePath), "carrier-profiles.d")
-	if err := vowifi.LoadCarrierProfileDirectory(carrierProfileDir); err != nil {
-		return fmt.Errorf("load installed carrier profiles: %w", err)
-	}
 	instanceLock, err := lockServerInstance(filepath.Dir(cfg.SocketPath))
 	if err != nil {
 		return err
@@ -407,6 +403,17 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 	defer instanceLock.Close()
 	startupContext, cancelStartup := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancelStartup()
+	if legacyDir := legacyDataDir(cfg); legacyDir != "" {
+		legacyLock, err := adoptLegacyData(startupContext, legacyDir, cfg.DatabasePath, logger)
+		if err != nil {
+			return err
+		}
+		defer legacyLock.Close()
+	}
+	carrierProfileDir := filepath.Join(filepath.Dir(cfg.DatabasePath), "carrier-profiles.d")
+	if err := vowifi.LoadCarrierProfileDirectory(carrierProfileDir); err != nil {
+		return fmt.Errorf("load installed carrier profiles: %w", err)
+	}
 
 	database, err := store.Open(startupContext, cfg.DatabasePath)
 	if err != nil {
@@ -542,7 +549,7 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 		}
 	}()
 
-	// MCP ships enabled; VOCAT_MCP_ENABLED=false (or the config file)
+	// MCP ships enabled; VONEKO_MCP_ENABLED=false (or the config file)
 	// removes the endpoints. /mcp/readonly serves a variant whose tool list
 	// omits the write tools entirely.
 	var mcpHandlers *server.MCPHandlers
@@ -642,7 +649,7 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 
 	// Under launchd (the packaged app's LaunchAgent), restart when an update
 	// replaces this binary: launchd's KeepAlive starts the new version, which
-	// vocat-netd's code-signature check accepts again.
+	// voneko-netd's code-signature check accepts again.
 	if binwatch.LaunchdService(agentLaunchdLabel) {
 		if executable, err := binwatch.Executable(); err == nil {
 			go binwatch.Watch(signalContext, logger, executable, binwatch.Options{}, func() {

@@ -1,5 +1,5 @@
 name: Issue Report
-description: Report a bug or problem with VoCat. Please answer every question below.
+description: Report a bug or problem with Voneko. Please answer every question below.
 title: "[Issue]: "
 labels: ["triage"]
 body:

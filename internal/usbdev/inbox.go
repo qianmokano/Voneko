@@ -134,5 +134,5 @@ func (box *inbox) read(p []byte, deadline time.Time, stream bool, errTimeout err
 	}
 }
 
-// debugUSB traces QMI control traffic to stderr (VOCAT_USB_DEBUG=1).
-var debugUSB = os.Getenv("VOCAT_USB_DEBUG") != ""
+// debugUSB traces QMI control traffic to stderr (VONEKO_USB_DEBUG=1).
+var debugUSB = os.Getenv("VONEKO_USB_DEBUG") != ""

@@ -1,9 +1,10 @@
 # ---- Binaries / build outputs ----
 /vocat
-/vocat.exe
+/voneko
+/voneko.exe
 /build/
 /release.py
-/build/vocat
+/build/voneko
 *.exe
 *.dll
 *.so

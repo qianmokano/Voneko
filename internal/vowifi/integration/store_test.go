@@ -355,7 +355,7 @@ func TestStateProjectorPreservesConcreteDataplaneMode(t *testing.T) {
 		Phase:              vowifi.PhaseIMSReady,
 		TunnelReady:        true,
 		IMSReady:           true,
-		TunnelName:         "vocat-swu-ec25",
+		TunnelName:         "voneko-swu-ec25",
 		DataplaneMode:      "userspace",
 		CarrierProfile:     "vodafone-uk",
 		CarrierProfileFrom: "hplmn",

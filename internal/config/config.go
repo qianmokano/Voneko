@@ -19,7 +19,7 @@ const maxConfigBytes = 1 << 20
 const maxSocketPathBytes = 103
 
 // Config contains the process-level settings shared by the HTTP and storage
-// layers. Environment variables override values loaded from VOCAT_CONFIG.
+// layers. Environment variables override values loaded from VONEKO_CONFIG.
 type Config struct {
 	// SocketPath is the owner-only Unix socket the daemon serves the JSON API,
 	// SSE streams and MCP on. There is no TCP listener and no login layer.
@@ -41,28 +41,28 @@ type fileConfig struct {
 }
 
 // DataDir is the per-user application data directory
-// (~/Library/Application Support/VoCat). VOCAT_DATA_DIR overrides it.
+// (~/Library/Application Support/Voneko). VONEKO_DATA_DIR overrides it.
 func DataDir() string {
-	if value := strings.TrimSpace(os.Getenv("VOCAT_DATA_DIR")); value != "" {
+	if value := strings.TrimSpace(os.Getenv("VONEKO_DATA_DIR")); value != "" {
 		return value
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || strings.TrimSpace(home) == "" {
 		return filepath.Join(".", "data")
 	}
-	return filepath.Join(home, "Library", "Application Support", "VoCat")
+	return filepath.Join(home, "Library", "Application Support", "Voneko")
 }
 
-// DefaultSocketPath is where the daemon listens and where `vocat mcp` and the
-// app connect unless VOCAT_SOCKET overrides it.
+// DefaultSocketPath is where the daemon listens and where `voneko mcp` and the
+// app connect unless VONEKO_SOCKET overrides it.
 func DefaultSocketPath() string {
-	return filepath.Join(DataDir(), "run", "vocatd.sock")
+	return filepath.Join(DataDir(), "run", "vonekod.sock")
 }
 
 // SocketPathFromEnvironment resolves the socket path for clients (the app and
-// `vocat mcp`) without loading the full daemon configuration.
+// `voneko mcp`) without loading the full daemon configuration.
 func SocketPathFromEnvironment() string {
-	if value := strings.TrimSpace(os.Getenv("VOCAT_SOCKET")); value != "" {
+	if value := strings.TrimSpace(os.Getenv("VONEKO_SOCKET")); value != "" {
 		return value
 	}
 	return DefaultSocketPath()
@@ -72,22 +72,22 @@ func SocketPathFromEnvironment() string {
 func Default() Config {
 	dataDir := DataDir()
 	return Config{
-		SocketPath:          filepath.Join(dataDir, "run", "vocatd.sock"),
-		DatabasePath:        filepath.Join(dataDir, "vocat.db"),
+		SocketPath:          filepath.Join(dataDir, "run", "vonekod.sock"),
+		DatabasePath:        filepath.Join(dataDir, "voneko.db"),
 		ShutdownTimeout:     10 * time.Second,
 		MaxRequestBodyBytes: 1 << 20,
-		// MCP is served on the same owner-only socket; VOCAT_MCP_ENABLED=false
+		// MCP is served on the same owner-only socket; VONEKO_MCP_ENABLED=false
 		// removes the endpoints.
 		MCPEnabled: true,
 	}
 }
 
-// Load reads an optional strict JSON file selected by VOCAT_CONFIG and then
-// applies VOCAT_* environment overrides.
+// Load reads an optional strict JSON file selected by VONEKO_CONFIG and then
+// applies VONEKO_* environment overrides.
 func Load() (Config, error) {
 	cfg := Default()
 
-	if path := strings.TrimSpace(os.Getenv("VOCAT_CONFIG")); path != "" {
+	if path := strings.TrimSpace(os.Getenv("VONEKO_CONFIG")); path != "" {
 		fileValues, err := loadFile(path)
 		if err != nil {
 			return Config{}, err
@@ -170,34 +170,34 @@ func applyEnvironment(cfg *Config) error {
 		}
 	}
 
-	applyString("VOCAT_SOCKET", &cfg.SocketPath)
-	applyString("VOCAT_DATABASE_PATH", &cfg.DatabasePath)
+	applyString("VONEKO_SOCKET", &cfg.SocketPath)
+	applyString("VONEKO_DATABASE_PATH", &cfg.DatabasePath)
 
-	if value, ok := os.LookupEnv("VOCAT_SHUTDOWN_TIMEOUT"); ok {
+	if value, ok := os.LookupEnv("VONEKO_SHUTDOWN_TIMEOUT"); ok {
 		duration, err := time.ParseDuration(value)
 		if err != nil {
-			return fmt.Errorf("VOCAT_SHUTDOWN_TIMEOUT: %w", err)
+			return fmt.Errorf("VONEKO_SHUTDOWN_TIMEOUT: %w", err)
 		}
 		cfg.ShutdownTimeout = duration
 	}
-	if value, ok := os.LookupEnv("VOCAT_MAX_REQUEST_BODY_BYTES"); ok {
+	if value, ok := os.LookupEnv("VONEKO_MAX_REQUEST_BODY_BYTES"); ok {
 		size, err := strconv.ParseInt(value, 10, 64)
 		if err != nil {
-			return fmt.Errorf("VOCAT_MAX_REQUEST_BODY_BYTES: %w", err)
+			return fmt.Errorf("VONEKO_MAX_REQUEST_BODY_BYTES: %w", err)
 		}
 		cfg.MaxRequestBodyBytes = size
 	}
-	if value, ok := os.LookupEnv("VOCAT_MCP_ENABLED"); ok {
+	if value, ok := os.LookupEnv("VONEKO_MCP_ENABLED"); ok {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
-			return fmt.Errorf("VOCAT_MCP_ENABLED: %w", err)
+			return fmt.Errorf("VONEKO_MCP_ENABLED: %w", err)
 		}
 		cfg.MCPEnabled = enabled
 	}
-	if value, ok := os.LookupEnv("VOCAT_PROBE_UNKNOWN_USB"); ok {
+	if value, ok := os.LookupEnv("VONEKO_PROBE_UNKNOWN_USB"); ok {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
-			return fmt.Errorf("VOCAT_PROBE_UNKNOWN_USB: %w", err)
+			return fmt.Errorf("VONEKO_PROBE_UNKNOWN_USB: %w", err)
 		}
 		cfg.ProbeUnknownUSB = enabled
 	}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep macos/VoCat/Sources/VoCat/Resources/Localizable.xcstrings in step with
+"""Keep macos/Voneko/Sources/Voneko/Resources/Localizable.xcstrings in step with
 the Swift sources.
 
 The script builds the package with the compiler's string extraction turned on
@@ -18,8 +18,8 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "VoCat"
-CATALOG = ROOT / "Sources/VoCat/Resources/Localizable.xcstrings"
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "Voneko"
+CATALOG = ROOT / "Sources/Voneko/Resources/Localizable.xcstrings"
 CJK = re.compile(r"[一-鿿]")
 
 
@@ -27,7 +27,7 @@ def stringsdata(out):
     """Build with extraction on. The native build system writes to `out`;
     Swift Build ignores the path and keeps them in its intermediates."""
     subprocess.run(
-        ["swift", "build", "--product", "VoCat",
+        ["swift", "build", "--product", "Voneko",
          "-Xswiftc", "-emit-localized-strings", "-Xswiftc", "-emit-localized-strings-path", "-Xswiftc", out],
         cwd=ROOT, check=True,
     )

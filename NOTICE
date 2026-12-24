@@ -1,4 +1,9 @@
-VoCat uses the following third-party components.
+Voneko is based on VoCat (https://github.com/MengMengCode/VoCat),
+Copyright (c) 2026 Vocat Project Authors, used under the Vocat Research &
+Evaluation License (see LICENSE). Voneko is not affiliated with or endorsed by
+the Vocat Project Authors.
+
+Voneko uses the following third-party components.
 
 github.com/iniwex5/quectel-qmi-go v0.6.0 (native Qualcomm QMI support)
   Distribution: https://proxy.golang.org/github.com/iniwex5/quectel-qmi-go/@v/v0.6.0.zip
@@ -16,6 +21,6 @@ github.com/google/gousb v1.1.3 (Go bindings for libusb)
 
 libusb 1.0 (user-space USB access on macOS)
   License: GNU Lesser General Public License v2.1
-  libusb is linked dynamically and is not modified by VoCat; it can be
+  libusb is linked dynamically and is not modified by Voneko; it can be
   replaced with any compatible libusb-1.0 build.
   Full license text: LICENSES/libusb-LGPL-2.1.txt

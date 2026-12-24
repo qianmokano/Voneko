@@ -18,7 +18,7 @@ func serveHTTP(client net.Conn, config Config, dialer *net.Dialer, resolver *net
 		return err
 	}
 	if config.AuthEnabled && !httpAuthorized(request, config) {
-		_, _ = client.Write([]byte("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"vocat-export-proxy\"\r\n\r\n"))
+		_, _ = client.Write([]byte("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"voneko-export-proxy\"\r\n\r\n"))
 		return errors.New("HTTP proxy authentication required")
 	}
 	if request.Method == http.MethodConnect {

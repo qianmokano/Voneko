@@ -143,7 +143,7 @@ func TestTelegramTextRequestUsesEditForCallbackMenus(t *testing.T) {
 }
 
 func TestParseTelegramCommand(t *testing.T) {
-	command, remainder := parseTelegramCommand("  /sms@vocat_bot EC20 +447700900123 hello world  ")
+	command, remainder := parseTelegramCommand("  /sms@voneko_bot EC20 +447700900123 hello world  ")
 	if command != "sms" || remainder != "EC20 +447700900123 hello world" {
 		t.Fatalf("parseTelegramCommand() = %q, %q", command, remainder)
 	}

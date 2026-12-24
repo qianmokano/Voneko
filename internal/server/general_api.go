@@ -336,7 +336,7 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		"data": map[string]any{
 			"version":      buildinfo.Version,
 			"build_time":   buildinfo.BuildTime,
-			"config":       "VOCAT_CONFIG and environment",
+			"config":       "VONEKO_CONFIG and environment",
 			"os":           runtime.GOOS,
 			"architecture": runtime.GOARCH,
 			"uptime":       formatDuration(time.Since(s.startedAt)),

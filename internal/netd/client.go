@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Client talks to vocat-netd. Calls are serialized; the connection's
+// Client talks to voneko-netd. Calls are serialized; the connection's
 // lifetime scopes everything it configured.
 type Client struct {
 	mu      sync.Mutex
@@ -23,7 +23,7 @@ type Client struct {
 
 // ErrCallerRejected means the helper is running but refused this process:
 // in the packaged app, its code signature check failed.
-var ErrCallerRejected = errors.New("vocat-netd rejected this process")
+var ErrCallerRejected = errors.New("voneko-netd rejected this process")
 
 // rejectedResponse is the helper's error text for a refused caller.
 const rejectedResponse = "caller is not allowed"
@@ -34,9 +34,9 @@ func Explain(err error) error {
 		return nil
 	}
 	if errors.Is(err, ErrCallerRejected) {
-		return fmt.Errorf("%w: its code signature check failed. If VoCat was just updated, restart VoCat's background service so it runs the new version", err)
+		return fmt.Errorf("%w: its code signature check failed. If Voneko was just updated, restart Voneko's background service so it runs the new version", err)
 	}
-	return fmt.Errorf("%w (is vocat-netd installed and running?)", err)
+	return fmt.Errorf("%w (is voneko-netd installed and running?)", err)
 }
 
 // Dial connects to the helper socket.
@@ -47,7 +47,7 @@ func Dial(ctx context.Context, path string) (*Client, error) {
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "unix", path)
 	if err != nil {
-		return nil, fmt.Errorf("connect to vocat-netd at %s: %w", path, err)
+		return nil, fmt.Errorf("connect to voneko-netd at %s: %w", path, err)
 	}
 	client := &Client{conn: conn.(*net.UnixConn)}
 	if response, _, err := client.call(ctx, Request{Op: OpPing}); err != nil {

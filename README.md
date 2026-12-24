@@ -1,10 +1,15 @@
-# VoCat for macOS
+# Voneko
 
-A private, macOS-only fork of [VoCat](https://github.com/MengMengCode/VoCat),
-the control panel and engineering toolkit for Quectel EC20/EC25-class and
-China Mobile ML307 cellular modems. This fork turns VoCat into a native macOS
-app: a Go daemon (`vocat serve`) that drives the modem from user space, and a
-SwiftUI front end that replaces the original React web UI.
+<img src="docs/macos/design/icon.png" width="128" alt="Voneko app icon">
+
+A native macOS app for Quectel EC20/EC25-class and China Mobile ML307 cellular
+modems: a Go daemon (`voneko serve`) that drives the modem from user space, and
+a SwiftUI front end.
+
+**Voneko is an unofficial project based on
+[VoCat](https://github.com/MengMengCode/VoCat).** It is not affiliated with,
+endorsed by or supported by the Vocat Project Authors. Please don't report
+problems with Voneko to the VoCat project.
 
 > **Status:** milestone M2 of the migration plan
 > ([docs/macos/MIGRATION_PLAN.md](docs/macos/MIGRATION_PLAN.md)) is in
@@ -17,10 +22,10 @@ SwiftUI front end that replaces the original React web UI.
 
 | Component | Role |
 | --- | --- |
-| `vocat serve` | Per-user daemon (LaunchAgent). Owns the modem USB interfaces, SQLite state, notifications, the Telegram bot and MCP. Serves the JSON API, SSE streams and MCP on `~/Library/Application Support/VoCat/run/vocatd.sock`. |
-| `vocat mcp` | stdio bridge so MCP clients (Claude Desktop, Claude Code, ...) reach the daemon's tools. |
-| VoCat.app | SwiftUI front end (planned, `macos/`). |
-| `vocat-netd` | Privileged helper for utun, routes, DNS and PF_KEY (planned). |
+| `voneko serve` | Per-user daemon (LaunchAgent). Owns the modem USB interfaces, SQLite state, notifications, the Telegram bot and MCP. Serves the JSON API, SSE streams and MCP on `~/Library/Application Support/Voneko/run/vonekod.sock`. |
+| `voneko mcp` | stdio bridge so MCP clients (Claude Desktop, Claude Code, ...) reach the daemon's tools. |
+| Voneko.app | SwiftUI front end (planned, `macos/`). |
+| `voneko-netd` | Privileged helper for utun, routes, DNS and PF_KEY (planned). |
 
 ### No login layer
 
@@ -35,12 +40,12 @@ accounts cannot. Database migration 31 deletes every stored credential
 ## Usage
 
 ```bash
-go build -o vocat ./cmd/vocat
-./vocat serve
+go build -o voneko ./cmd/vocat
+./voneko serve
 ```
 
 ```bash
-curl --unix-socket ~/Library/Application\ Support/VoCat/run/vocatd.sock http://vocatd/api/health
+curl --unix-socket ~/Library/Application\ Support/Voneko/run/vonekod.sock http://vonekod/api/health
 ```
 
 ### MCP
@@ -49,22 +54,38 @@ The full tool set is at `/mcp` and the read-only set at `/mcp/readonly` on the
 socket. Register the stdio bridge with an MCP client:
 
 ```bash
-claude mcp add vocat -- /path/to/vocat mcp
+claude mcp add voneko -- /path/to/voneko mcp
 ```
 
-Add `--read-only` to expose only read tools. `VOCAT_MCP_ENABLED=false` turns
+Add `--read-only` to expose only read tools. `VONEKO_MCP_ENABLED=false` turns
 both endpoints off.
 
 ### Configuration
 
 | Variable | Default |
 | --- | --- |
-| `VOCAT_DATA_DIR` | `~/Library/Application Support/VoCat` |
-| `VOCAT_SOCKET` | `$VOCAT_DATA_DIR/run/vocatd.sock` |
-| `VOCAT_DATABASE_PATH` | `$VOCAT_DATA_DIR/vocat.db` |
-| `VOCAT_MCP_ENABLED` | `true` |
-| `VOCAT_PROBE_UNKNOWN_USB` | `false` |
-| `VOCAT_CONFIG` | optional strict JSON file with the same keys (`socket_path`, `database_path`, `shutdown_timeout`, `max_request_body_bytes`, `mcp_enabled`, `probe_unknown_usb`) |
+| `VONEKO_DATA_DIR` | `~/Library/Application Support/Voneko` |
+| `VONEKO_SOCKET` | `$VONEKO_DATA_DIR/run/vonekod.sock` |
+| `VONEKO_DATABASE_PATH` | `$VONEKO_DATA_DIR/voneko.db` |
+| `VONEKO_MCP_ENABLED` | `true` |
+| `VONEKO_PROBE_UNKNOWN_USB` | `false` |
+| `VONEKO_CONFIG` | optional strict JSON file with the same keys (`socket_path`, `database_path`, `shutdown_timeout`, `max_request_body_bytes`, `mcp_enabled`, `probe_unknown_usb`) |
+
+### Coming from VoCat for macOS
+
+Turn off the old app's background services (VoCat → Settings → Background
+Services) and quit it before enabling Voneko's: the two can't share a modem. On
+its first start the daemon copies the database, plugins and carrier profiles
+from `~/Library/Application Support/VoCat`; the old files are left in place.
+MCP clients need to be registered again with the new command.
+
+### Names that stay
+
+Some identifiers keep the VoCat name on purpose, for compatibility or to keep
+merging from upstream practical: the Go module path and `cmd/vocat`, the plugin
+format (`vocat-plugin.json`, `VOCAT_PLUGIN_*`), the `X-vocat-Signature` webhook
+header, the `vocat_*` metrics, and the identifiers sent to carriers for VoWiFi
+and E911.
 
 ## Supported hardware
 
@@ -106,7 +127,9 @@ material modifications to the Software:
 - Replaced the TCP listener with an owner-only Unix socket; added `vocat mcp`
   and the `/mcp/readonly` endpoint.
 - Removed the GitHub self-updater and the interactive Linux service menu.
-- Moved default data to `~/Library/Application Support/VoCat`.
+- Renamed the project to Voneko, with its own icon, bundle identifiers
+  (`com.thekanojyo.voneko.*`), command name, `VONEKO_*` variables and data
+  directory (`~/Library/Application Support/Voneko`).
 - Added libusb-based modem access for macOS (`internal/usbdev`): AT over bulk
   endpoints, QMI over CDC encapsulated commands, and USB-layout discovery.
 - Vendored quectel-qmi-go with a transport registration hook.
@@ -126,6 +149,6 @@ resources and networks you are authorized to operate.
 
 ## Credits
 
-VoCat is © 2026 Vocat Project Authors. This fork keeps the upstream history,
+Voneko is based on VoCat, © 2026 Vocat Project Authors. This fork keeps the upstream history,
 [LICENSE](LICENSE), [NOTICE](NOTICE) and third-party licenses in
 [LICENSES/](LICENSES/).

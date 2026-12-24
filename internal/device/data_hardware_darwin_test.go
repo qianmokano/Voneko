@@ -15,10 +15,10 @@ import (
 	"vocat/internal/usbdev"
 )
 
-// TestHardwareQMIDataCall starts a real WDS call through vocat-netd, sends a
+// TestHardwareQMIDataCall starts a real WDS call through voneko-netd, sends a
 // DNS query over the utun with IP_BOUND_IF, and stops the call. It needs the
 // helper installed (macos/scripts/dev-install-netd.sh) and a modem attached.
-// VOCAT_TEST_APN selects the APN (default: the modem's).
+// VONEKO_TEST_APN selects the APN (default: the modem's).
 func TestHardwareQMIDataCall(t *testing.T) {
 	candidates, err := (modem.USBDiscoverer{Enumerate: usbdev.Enumerate}).Discover(context.Background())
 	if err != nil || len(candidates) == 0 {
@@ -28,14 +28,14 @@ func TestHardwareQMIDataCall(t *testing.T) {
 	if candidate.QMIControl == "" || candidate.NetworkInterface == "" {
 		t.Fatalf("candidate lacks QMI data: %+v", candidate)
 	}
-	t.Setenv("VOCAT_DATA_DIR", t.TempDir())
+	t.Setenv("VONEKO_DATA_DIR", t.TempDir())
 	manager := &Manager{qmiDataOpener: openQMIDataSession}
 	state := &managedDevice{}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
 	started := time.Now()
-	result, err := manager.setQMINetwork(ctx, state, candidate, true, os.Getenv("VOCAT_TEST_APN"), "IP", "", "", "NONE")
+	result, err := manager.setQMINetwork(ctx, state, candidate, true, os.Getenv("VONEKO_TEST_APN"), "IP", "", "", "NONE")
 	if err != nil {
 		t.Fatalf("enable: %v", err)
 	}

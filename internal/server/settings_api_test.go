@@ -1097,7 +1097,7 @@ func TestParseMailAddressRejectsHeaderInjection(t *testing.T) {
 			t.Errorf("parseMailAddress(%q) accepted header injection", value)
 		}
 	}
-	address, err := parseMailAddress("Vocat Alerts <alerts@example.com>")
+	address, err := parseMailAddress("Voneko Alerts <alerts@example.com>")
 	if err != nil {
 		t.Fatal(err)
 	}
