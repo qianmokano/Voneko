@@ -59,7 +59,7 @@ struct DevicesView: View {
                     tool.destination(device)
                 }
             } else {
-                ContentUnavailableView("设备已断开", systemImage: "simcard.slash")
+                ContentUnavailableView("设备已断开", systemImage: "cable.connector.slash")
             }
         }
     }
@@ -247,7 +247,8 @@ struct DeviceDetailView: View {
                         }
                     )
                 )
-                .disabled(changingVoWiFi || !device.healthy)
+                // Turning it off must work without the modem.
+                .disabled(changingVoWiFi || (!device.healthy && device.vowifiEnabled != true))
                 .help("启用或关闭此设备的 VoWiFi")
             }
             .fixedSize(horizontal: false, vertical: true)

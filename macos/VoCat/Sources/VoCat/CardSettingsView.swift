@@ -12,6 +12,8 @@ struct CardSettingsView: View {
     @State private var modemAPNs: [ModemAPN] = []
     @State private var ims: CellularIMSStatus?
     @State private var error: String?
+    /// From `reload()`; `error` is from actions.
+    @State private var loadError: String?
     @State private var notice: String?
     @State private var busy = false
     @State private var editing: APNEditing?
@@ -31,7 +33,7 @@ struct CardSettingsView: View {
     var body: some View {
         Form {
             DeviceMissingSection(device: device)
-            MessageSection(error: $error, notice: $notice)
+            MessageSection(error: $error, loadError: $loadError, notice: $notice)
             if iccid == nil && !device.isMissing {
                 Section { EmptyRow(title: "没有读到 SIM 卡。", systemImage: "simcard") }
             }
@@ -241,9 +243,10 @@ struct CardSettingsView: View {
             }
             modemAPNs = (try? await model.client.modemAPNs(deviceID: device.id)) ?? []
             ims = try? await model.client.cellularIMS(deviceID: device.id)
-            error = nil
+            loadError = nil
+        } catch is CancellationError {
         } catch {
-            self.error = error.userMessage
+            loadError = error.userMessage
         }
     }
 

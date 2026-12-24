@@ -56,8 +56,15 @@ struct LogRow: Identifiable, Equatable {
 
 /// A run of consecutive entries from the same day.
 struct LogDay: Identifiable {
-    /// The first row's ID.
-    let id: Int
+    /// Stays the same while old rows are trimmed from the section, so the
+    /// list does not rebuild it. (Not the first row's ID, which changes.)
+    struct ID: Hashable {
+        let date: Date?
+        /// Tells apart runs of one day when the clock went back in between.
+        let occurrence: Int
+    }
+
+    let id: ID
     let date: Date?
     var rows: [LogRow]
 
@@ -66,7 +73,8 @@ struct LogDay: Identifiable {
             if let last = days.last, row.day == nil || row.day == last.date {
                 days[days.count - 1].rows.append(row)
             } else {
-                days.append(LogDay(id: row.id, date: row.day, rows: [row]))
+                let occurrence = days.count { $0.date == row.day }
+                days.append(LogDay(id: ID(date: row.day, occurrence: occurrence), date: row.day, rows: [row]))
             }
         }
     }

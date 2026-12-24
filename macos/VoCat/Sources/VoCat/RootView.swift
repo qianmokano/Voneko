@@ -85,6 +85,11 @@ struct RootView: View {
                 detailContent
             }
         }
+        .onChange(of: showsConnection) {
+            // A pushed page would cover the connection screen, which is only
+            // the stack's root.
+            if showsConnection { path = NavigationPath() }
+        }
         .onChange(of: model.openSMSContact, initial: true) {
             if model.openSMSContact != nil { select(.item(.sms)) }
         }
@@ -104,6 +109,15 @@ struct RootView: View {
         guard route != selection else { return }
         selection = route
         path = NavigationPath()
+    }
+
+    /// Whether `detailContent` shows the connection state instead of a page.
+    private var showsConnection: Bool {
+        switch model.connection {
+        case .daemonStopped: true
+        case .failed, .connecting: model.devices.isEmpty
+        case .online: false
+        }
     }
 
     @ViewBuilder

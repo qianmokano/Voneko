@@ -8,6 +8,8 @@ struct ExportProxyView: View {
     @State private var configs: [ExportProxyConfig] = []
     @State private var statuses: [String: ExportProxyStatus] = [:]
     @State private var error: String?
+    /// From `reload()`; `error` is from actions.
+    @State private var loadError: String?
     @State private var locked = false
     @State private var editing: ExportDraft?
     @State private var confirmDelete: ExportProxyConfig?
@@ -37,7 +39,10 @@ struct ExportProxyView: View {
             RefreshToolbarItem { await reload() }
         }
         .sheet(item: $editing) { draft in
-            ExportProxyEditor(draft: draft) { Task { await reload() } }
+            ExportProxyEditor(draft: draft) {
+                error = nil
+                Task { await reload() }
+            }
         }
         .confirmationDialog(
             "删除“\(confirmDelete?.name ?? "")”？",
@@ -58,7 +63,7 @@ struct ExportProxyView: View {
 
     private var content: some View {
         Form {
-            MessageSection(error: $error)
+            MessageSection(error: $error, loadError: $loadError)
             Section {
                 if configs.isEmpty {
                     EmptyRow(title: "没有导出代理。", systemImage: "point.3.connected.trianglepath.dotted")
@@ -85,11 +90,11 @@ struct ExportProxyView: View {
             configs = try await model.client.exportProxies()
             statuses = Dictionary(uniqueKeysWithValues: try await model.client.exportProxyStatus().map { ($0.id, $0) })
             locked = false
-            error = nil
+            loadError = nil
         } catch VoCatError.api(_, "developer_mode_required", _) {
             locked = true
         } catch {
-            self.error = error.userMessage
+            loadError = error.userMessage
         }
     }
 

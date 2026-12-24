@@ -45,7 +45,7 @@ private struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(systemName: model.menuBarSymbol)
+        icon
             .task {
                 model.openMainWindow = { openWindow(id: "main") }
                 SMSNotifier.shared.onOpen = { [model] contact in
@@ -54,6 +54,14 @@ private struct MenuBarLabel: View {
                 }
                 SMSNotifier.shared.start()
             }
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let symbol = model.menuBarSymbol {
+            Image(systemName: symbol)
+        } else {
+            Image(nsImage: MenuBarIcon.catHead).accessibilityLabel(Text(verbatim: "VoCat"))
+        }
     }
 }
 
@@ -73,11 +81,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 extension AppModel {
-    var menuBarSymbol: String {
+    /// The symbol for a state that needs attention, or nil to show the cat head.
+    var menuBarSymbol: String? {
         switch connection {
         case .online:
-            devices.contains { $0.displayStatus == .bad } ? "exclamationmark.triangle" : "antenna.radiowaves.left.and.right"
-        case .connecting: "antenna.radiowaves.left.and.right"
+            devices.contains { $0.displayStatus == .bad } ? "exclamationmark.triangle" : nil
+        case .connecting: nil
         case .daemonStopped, .failed: "antenna.radiowaves.left.and.right.slash"
         }
     }
