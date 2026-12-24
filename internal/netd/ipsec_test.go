@@ -85,7 +85,7 @@ func TestIPsecInstallRequiresOwnedAddressAndCleansUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.InstallIPsec(ctx, testPlan()); err == nil || !strings.Contains(err.Error(), "not on a VoCat utun") {
+	if _, err := client.InstallIPsec(ctx, testPlan()); err == nil || !strings.Contains(err.Error(), "not on a Voneko utun") {
 		t.Fatalf("install on a foreign address: %v", err)
 	}
 	system.mu.Lock()

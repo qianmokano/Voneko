@@ -526,7 +526,7 @@ func (s *Server) handleNotificationTest(
 	case "lark":
 		err = sendLarkNotificationTest(notificationContext, resolved)
 	case "meow":
-		err = sendMeowNotification(notificationContext, resolved, nil, "VoCat 测试通知", "VoCat 消息推送测试")
+		err = sendMeowNotification(notificationContext, resolved, nil, "Voneko 测试通知", "Voneko 消息推送测试")
 	}
 	if err != nil {
 		redacted := store.RedactText(err.Error(), provider)
@@ -732,7 +732,7 @@ func sendWebhookNotificationTest(ctx context.Context, config map[string]any) err
 	}
 	payload, _ := json.Marshal(map[string]any{
 		"event":     "test",
-		"message":   "vocat notification test",
+		"message":   "voneko notification test",
 		"timestamp": time.Now().UTC().Format(time.RFC3339),
 	})
 	for _, destination := range configStrings(config, "urls") {
@@ -753,7 +753,7 @@ func sendWebhookNotificationTest(ctx context.Context, config map[string]any) err
 			request.Header.Set(name, value)
 		}
 		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("User-Agent", "vocat-notification-test/1")
+		request.Header.Set("User-Agent", "voneko-notification-test/1")
 		if secret := configString(config, "secret"); secret != "" {
 			signature := hmac.New(sha256.New, []byte(secret))
 			_, _ = signature.Write(payload)
@@ -775,8 +775,8 @@ func sendBarkNotificationTest(ctx context.Context, config map[string]any) error 
 		return err
 	}
 	message := map[string]any{
-		"title": "vocat",
-		"body":  "vocat notification test",
+		"title": "voneko",
+		"body":  "voneko notification test",
 	}
 	if group := configString(config, "group"); group != "" {
 		message["group"] = group
@@ -803,7 +803,7 @@ func sendBarkNotificationTest(ctx context.Context, config map[string]any) error 
 			return fmt.Errorf("create bark test request: %w", err)
 		}
 		request.Header.Set("Content-Type", "application/json; charset=utf-8")
-		request.Header.Set("User-Agent", "vocat-notification-test/1")
+		request.Header.Set("User-Agent", "voneko-notification-test/1")
 		if err := performNotificationRequest(client, request, false); err != nil {
 			return err
 		}
@@ -823,7 +823,7 @@ func sendTelegramNotificationTest(ctx context.Context, config map[string]any) er
 	}
 	payload, _ := json.Marshal(map[string]any{
 		"chat_id": configString(config, "chat_id"),
-		"text":    "vocat notification test",
+		"text":    "voneko notification test",
 	})
 	request, err := http.NewRequestWithContext(
 		ctx,
@@ -835,7 +835,7 @@ func sendTelegramNotificationTest(ctx context.Context, config map[string]any) er
 		return fmt.Errorf("create Telegram test request: %w", err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "vocat-notification-test/1")
+	request.Header.Set("User-Agent", "voneko-notification-test/1")
 	return performNotificationRequest(client, request, true)
 }
 
@@ -943,7 +943,7 @@ func sendEmailNotificationTest(ctx context.Context, config map[string]any) error
 	// CodeQL's email-injection query has no sanitizer model for these steps.
 	// Keep this call on one source line: CodeQL reports the interprocedural sink
 	// CodeQL [go/email-injection] Sender, recipients, and headers are parsed, sanitized, and MIME encoded.
-	if err := writePlainTextMail(writer, from, recipients, "vocat notification test", "This is a vocat notification test."); err != nil {
+	if err := writePlainTextMail(writer, from, recipients, "voneko notification test", "This is a voneko notification test."); err != nil {
 		_ = writer.Close()
 		return fmt.Errorf("write SMTP test message: %w", err)
 	}

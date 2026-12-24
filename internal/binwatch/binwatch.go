@@ -1,7 +1,7 @@
 // Package binwatch notices when the running executable is replaced on disk,
 // e.g. by an app update, so a launchd job can exit and be restarted on the
 // new binary. Without that, the old process keeps running code that no
-// longer matches the signed file at its path, and vocat-netd's code-signature
+// longer matches the signed file at its path, and voneko-netd's code-signature
 // check rejects it.
 package binwatch
 

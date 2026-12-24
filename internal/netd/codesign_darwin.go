@@ -13,7 +13,7 @@ package netd
 // Checks the code signature of the process connected to fd against the
 // requirement. The audit token identifies that exact process instance, so a
 // PID reused after the caller exits cannot pass for it.
-static OSStatus vocat_check_peer(int fd, const char *requirement) {
+static OSStatus voneko_check_peer(int fd, const char *requirement) {
 	audit_token_t token;
 	socklen_t length = sizeof(token);
 	if (getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &length) != 0 || length != sizeof(token)) {
@@ -44,7 +44,7 @@ static OSStatus vocat_check_peer(int fd, const char *requirement) {
 
 // Returns this process's signing team ID, or NULL when it is unsigned or
 // ad-hoc signed. The caller frees the result.
-static char *vocat_self_team(void) {
+static char *voneko_self_team(void) {
 	SecCodeRef self = NULL;
 	SecStaticCodeRef staticCode = NULL;
 	CFDictionaryRef info = NULL;
@@ -73,16 +73,16 @@ import (
 	"unsafe"
 )
 
-// CallerIdentifier is the code-signing identifier of vocatd (the bundled
-// `vocat` binary), the only process the packaged helper serves.
-const CallerIdentifier = "com.vocat.agent"
+// CallerIdentifier is the code-signing identifier of vonekod (the bundled
+// `voneko` binary), the only process the packaged helper serves.
+const CallerIdentifier = "com.thekanojyo.voneko.agent"
 
 var teamIDPattern = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 
 // SelfTeamID returns the team ID this helper is signed with, or "" when it
 // is unsigned or ad-hoc signed.
 func SelfTeamID() string {
-	value := C.vocat_self_team()
+	value := C.voneko_self_team()
 	if value == nil {
 		return ""
 	}
@@ -114,7 +114,7 @@ func RequireCodeSignature(requirement string) Authorizer {
 		defer C.free(unsafe.Pointer(text))
 		var status C.OSStatus
 		if err := raw.Control(func(fd uintptr) {
-			status = C.vocat_check_peer(C.int(fd), text)
+			status = C.voneko_check_peer(C.int(fd), text)
 		}); err != nil {
 			return err
 		}

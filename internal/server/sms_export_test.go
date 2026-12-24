@@ -120,7 +120,7 @@ func assertSMSExportHeaders(t *testing.T, response *httptest.ResponseRecorder, f
 		contentType = "text/html; charset=utf-8"
 	}
 	h := response.Header()
-	if h.Get("Cache-Control") != "no-store" || h.Get("Content-Type") != contentType || h.Get("X-SMS-Export-Count") != count || h.Get("X-Content-Type-Options") != "nosniff" || !strings.HasPrefix(h.Get("Content-Disposition"), `attachment; filename="vocat-sms-`) || !strings.HasSuffix(h.Get("Content-Disposition"), "."+format+`"`) {
+	if h.Get("Cache-Control") != "no-store" || h.Get("Content-Type") != contentType || h.Get("X-SMS-Export-Count") != count || h.Get("X-Content-Type-Options") != "nosniff" || !strings.HasPrefix(h.Get("Content-Disposition"), `attachment; filename="voneko-sms-`) || !strings.HasSuffix(h.Get("Content-Disposition"), "."+format+`"`) {
 		t.Fatalf("download headers = %#v", h)
 	}
 }

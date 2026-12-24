@@ -48,7 +48,7 @@ func LookupPublicIP(ctx context.Context, networkInterface string) (PublicIPInfo,
 		return PublicIPInfo{}, err
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "VoCat/1.0")
+	request.Header.Set("User-Agent", "Voneko/1.0")
 	response, err := transport.RoundTrip(request)
 	if err != nil {
 		return PublicIPInfo{}, fmt.Errorf("query ipinfo.io through %s: %w", networkInterface, err)

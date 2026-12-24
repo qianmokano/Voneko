@@ -68,7 +68,7 @@ func postMeowNotification(ctx context.Context, client *http.Client, endpoint, ti
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "vocat-meow-notification/1")
+	request.Header.Set("User-Agent", "voneko-meow-notification/1")
 	response, err := client.Do(request)
 	if err != nil {
 		// URL 包含收件昵称，不将请求地址带入错误日志。

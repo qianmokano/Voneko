@@ -52,7 +52,7 @@ func runDoctor(args []string) error {
 	flags.SetOutput(os.Stderr)
 	proxyAddress := flags.String("proxy", "", "SOCKS5 host:port to test")
 	proxyUsername := flags.String("proxy-username", "", "SOCKS5 username")
-	passwordEnv := flags.String("proxy-password-env", "VOCAT_DOCTOR_PROXY_PASSWORD", "environment variable containing the proxy password")
+	passwordEnv := flags.String("proxy-password-env", "VONEKO_DOCTOR_PROXY_PASSWORD", "environment variable containing the proxy password")
 	repairDJI := flags.Bool("repair-dji-qmi", false, "bind DJI 2ca3:4006 interfaces 0-3 to option and interface 4 to qmi_wwan, then assert DTR (Linux/root only; no NV write)")
 	jsonOutput := flags.Bool("json", false, "write machine-readable JSON")
 	timeout := flags.Duration("timeout", 12*time.Second, "per-probe timeout")
@@ -63,7 +63,7 @@ func runDoctor(args []string) error {
 		return err
 	}
 	if flags.NArg() != 0 || *timeout <= 0 || *timeout > time.Minute {
-		return errors.New("usage: vocat doctor [--repair-dji-qmi] [--proxy host:port] [--proxy-username name] [--proxy-password-env ENV] [--json]")
+		return errors.New("usage: voneko doctor [--repair-dji-qmi] [--proxy host:port] [--proxy-username name] [--proxy-password-env ENV] [--json]")
 	}
 	report := doctorReport{Time: time.Now().UTC(), OS: runtime.GOOS, Arch: runtime.GOARCH}
 	add := func(name, status, code, message string, evidence any) {
@@ -173,7 +173,7 @@ func runDoctor(args []string) error {
 
 // nativeQMIModemManagerContentionCheck detects the one ownership conflict that
 // is particularly disruptive on OpenStick's MHI/QMI layout. ModemManager and
-// VoCat can both issue raw UIM/NAS/DMS requests through the same wwanNqmiN
+// Voneko can both issue raw UIM/NAS/DMS requests through the same wwanNqmiN
 // control node. On affected firmware this is not merely a transient busy
 // response: stale AT transactions and QMI proxy timeouts can make an otherwise
 // readable SIM appear to disappear from the UI.
@@ -222,7 +222,7 @@ func nativeQMIModemManagerContentionCheck(ctx context.Context, candidates []mode
 			Name:   "modemmanager:native_qmi",
 			Status: "warning",
 			Code:   "modemmanager_qmi_contention",
-			Message: "ModemManager is active beside OpenStick native QMI control. Choose one owner: stop/disable ModemManager after any required UIM provisioning, then let VoCat own the modem; do not run mmcli while VoCat is running.",
+			Message: "ModemManager is active beside OpenStick native QMI control. Choose one owner: stop/disable ModemManager after any required UIM provisioning, then let Voneko own the modem; do not run mmcli while Voneko is running.",
 			Evidence: affected,
 		}, true
 	}
@@ -230,7 +230,7 @@ func nativeQMIModemManagerContentionCheck(ctx context.Context, candidates []mode
 		Name:     "modemmanager:native_qmi",
 		Status:   "passed",
 		Code:     "native_qmi_exclusive",
-		Message:  "ModemManager is inactive; VoCat can exclusively own the OpenStick native QMI control node",
+		Message:  "ModemManager is inactive; Voneko can exclusively own the OpenStick native QMI control node",
 		Evidence: affected,
 	}, true
 }

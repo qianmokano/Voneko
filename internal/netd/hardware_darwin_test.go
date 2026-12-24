@@ -10,14 +10,14 @@ import (
 	"time"
 )
 
-// TestHardwareHelperOperations exercises the installed vocat-netd: a utun
+// TestHardwareHelperOperations exercises the installed voneko-netd: a utun
 // with IPv4/IPv6 and scoped routes, then an ipsec-3gpp-shaped PF_KEY plan.
 func TestHardwareHelperOperations(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	client, err := Dial(ctx, SocketPath())
 	if err != nil {
-		t.Skipf("vocat-netd unavailable: %v", err)
+		t.Skipf("voneko-netd unavailable: %v", err)
 	}
 	defer client.Close()
 	file, name, err := client.OpenUTUN(ctx, 999)

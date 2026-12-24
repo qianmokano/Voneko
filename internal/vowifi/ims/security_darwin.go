@@ -11,7 +11,7 @@ import (
 	"vocat/internal/netd"
 )
 
-// ipsecHelper is the vocat-netd surface used for ipsec-3gpp.
+// ipsecHelper is the voneko-netd surface used for ipsec-3gpp.
 type ipsecHelper interface {
 	InstallIPsec(ctx context.Context, plan netd.IPsecPlan) (string, error)
 	RemoveIPsec(ctx context.Context, id string) error
@@ -27,7 +27,7 @@ type darwinIPSecInstaller struct{}
 func defaultIPSecInstaller() IPSecSAInstaller { return darwinIPSecInstaller{} }
 
 // darwinIPSecHandle keeps its helper connection open for the SA lifetime:
-// vocat-netd removes the plan if this process goes away.
+// voneko-netd removes the plan if this process goes away.
 type darwinIPSecHandle struct {
 	mu     sync.Mutex
 	helper ipsecHelper

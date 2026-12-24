@@ -111,7 +111,7 @@ func (s *Server) handleSMSExport(w http.ResponseWriter, r *http.Request) {
 	// Stage a private temporary file before sending a success response. This
 	// bounds server memory, releases SQLite before a slow download, and keeps a
 	// query/disk/encoding failure from masquerading as a completed archive.
-	file, err := os.CreateTemp("", "vocat-sms-export-*")
+	file, err := os.CreateTemp("", "voneko-sms-export-*")
 	if err != nil {
 		s.smsExportError(w, err)
 		return
@@ -137,7 +137,7 @@ func (s *Server) handleSMSExport(w http.ResponseWriter, r *http.Request) {
 	if r.Context().Err() != nil {
 		return
 	}
-	name := "vocat-sms-" + metadata.ExportedAt.Format("20060102T150405Z") + "." + format
+	name := "voneko-sms-" + metadata.ExportedAt.Format("20060102T150405Z") + "." + format
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.Header().Set("X-SMS-Export-Count", fmt.Sprint(count))
 	w.Header().Set("X-Content-Type-Options", "nosniff")

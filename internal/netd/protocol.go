@@ -1,6 +1,6 @@
-// Package netd is the privileged network helper (vocat-netd) and its client.
+// Package netd is the privileged network helper (voneko-netd) and its client.
 //
-// vocatd runs as the console user and owns the modem; creating utun
+// vonekod runs as the console user and owns the modem; creating utun
 // interfaces, assigning their addresses and installing routes needs root. The
 // helper exposes only that narrow surface over a Unix socket:
 //
@@ -15,7 +15,7 @@
 //     sockets bound to the interface (IP_BOUND_IF, or bound to one of its
 //     addresses) use the link;
 //   - install_ipsec / remove_ipsec: transport-mode ESP SAs and policies
-//     (ipsec-3gpp) whose local addresses sit on a VoCat utun.
+//     (ipsec-3gpp) whose local addresses sit on a Voneko utun.
 //
 // Requests are newline-delimited JSON. Everything a connection configured is
 // removed when it disconnects.
@@ -29,13 +29,13 @@ import (
 	"strings"
 )
 
-// DefaultSocketPath is where vocat-netd listens.
-const DefaultSocketPath = "/var/run/vocat-netd.sock"
+// DefaultSocketPath is where voneko-netd listens.
+const DefaultSocketPath = "/var/run/voneko-netd.sock"
 
-// SocketPath is the helper socket clients use: VOCAT_NETD_SOCKET when set
+// SocketPath is the helper socket clients use: VONEKO_NETD_SOCKET when set
 // (development), otherwise DefaultSocketPath.
 func SocketPath() string {
-	if value := strings.TrimSpace(os.Getenv("VOCAT_NETD_SOCKET")); value != "" {
+	if value := strings.TrimSpace(os.Getenv("VONEKO_NETD_SOCKET")); value != "" {
 		return value
 	}
 	return DefaultSocketPath
@@ -84,7 +84,7 @@ const (
 )
 
 const (
-	// MinUTUNUnit and MaxUTUNUnit bound the units VoCat may request, keeping
+	// MinUTUNUnit and MaxUTUNUnit bound the units Voneko may request, keeping
 	// clear of the low units macOS and VPN clients use.
 	MinUTUNUnit = 100
 	MaxUTUNUnit = 999

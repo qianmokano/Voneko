@@ -14,7 +14,7 @@ import (
 // history from before the restart must not be replayed.
 func TestSMSNotificationDeliversStartupWindowArrival(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "vocat.db")
+	path := filepath.Join(t.TempDir(), "voneko.db")
 	database, err := store.Open(ctx, path)
 	if err != nil {
 		t.Fatal(err)

@@ -42,7 +42,7 @@ var _ RadioController = (*NativeQMIAdapter)(nil)
 
 func NewNativeQMIAdapter(controller NativeQMIController, purePolicy func(string) bool) (*NativeQMIAdapter, error) {
 	if controller == nil {
-		return nil, errors.New("vocat: native QMI controller is required")
+		return nil, errors.New("voneko: native QMI controller is required")
 	}
 	return &NativeQMIAdapter{controller: controller, pureAirplanePolicy: purePolicy, bindings: make(map[string]nativeQMIBinding)}, nil
 }
@@ -50,7 +50,7 @@ func NewNativeQMIAdapter(controller NativeQMIController, purePolicy func(string)
 func (adapter *NativeQMIAdapter) ReadIdentity(ctx context.Context, deviceID string) (SIMIdentity, error) {
 	deviceID = strings.TrimSpace(deviceID)
 	if deviceID == "" {
-		return SIMIdentity{}, errors.New("vocat: native QMI device ID is required")
+		return SIMIdentity{}, errors.New("voneko: native QMI device ID is required")
 	}
 	iccid, imsi, imei, mcc, mnc, err := adapter.controller.ReadNativeQMIIdentity(ctx, deviceID)
 	if err != nil {
@@ -77,7 +77,7 @@ func (adapter *NativeQMIAdapter) ReadIdentity(ctx context.Context, deviceID stri
 func (adapter *NativeQMIAdapter) ReadSMSCenter(ctx context.Context, deviceID string) (string, error) {
 	reader, ok := adapter.controller.(SMSCenterReader)
 	if !ok {
-		return "", errors.New("vocat: native QMI controller does not expose an SMS service-centre reader")
+		return "", errors.New("voneko: native QMI controller does not expose an SMS service-centre reader")
 	}
 	return reader.ReadSMSCenter(ctx, deviceID)
 }
@@ -87,7 +87,7 @@ func (adapter *NativeQMIAdapter) binding(identity SIMIdentity) (nativeQMIBinding
 	binding, ok := adapter.bindings[strings.TrimSpace(identity.ICCID)]
 	adapter.mu.Unlock()
 	if !ok {
-		return nativeQMIBinding{}, errors.New("vocat: native QMI SIM identity is not bound to a device")
+		return nativeQMIBinding{}, errors.New("voneko: native QMI SIM identity is not bound to a device")
 	}
 	if binding.imsi != strings.TrimSpace(identity.IMSI) {
 		return nativeQMIBinding{}, ErrEC20IdentityChanged

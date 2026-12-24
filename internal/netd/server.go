@@ -24,7 +24,7 @@ type System interface {
 	AddScopedDefault(iface, family string) error
 	RemoveScopedDefault(iface, family string) error
 	// UTUNOwnsAddress reports whether address is assigned to a utun in the
-	// VoCat unit range.
+	// Voneko unit range.
 	UTUNOwnsAddress(address netip.Addr) bool
 	// InstallIPsec adds every entry or none: on failure it removes only the
 	// entries this call added, leaving pre-existing ones alone.
@@ -189,7 +189,7 @@ func (server *Server) dispatch(state *session, request Request) (Response, *os.F
 		plan := *request.IPsec
 		for _, address := range plan.LocalAddresses() {
 			if !server.System.UTUNOwnsAddress(address) {
-				return Response{Error: fmt.Sprintf("local address %s is not on a VoCat utun", address)}, nil
+				return Response{Error: fmt.Sprintf("local address %s is not on a Voneko utun", address)}, nil
 			}
 		}
 		// InstallIPsec is all-or-nothing and never touches entries it did

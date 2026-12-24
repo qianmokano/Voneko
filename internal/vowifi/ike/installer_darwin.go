@@ -21,7 +21,7 @@ import (
 // macOS has no XFRM, and kernel IPsec (PF_KEY tunnel mode) cannot own the
 // user-space UDP/4500 association. Every CHILD_SA therefore runs in user
 // space: ESP is sealed/opened in this process and inner packets enter the host
-// through a utun created by vocat-netd. To keep the ePDG sending ESP inside
+// through a utun created by voneko-netd. To keep the ePDG sending ESP inside
 // UDP, IKE_SA_INIT always reports a NAT (RFC 7296 2.23, as strongSwan's
 // encap=yes does).
 const platformRequiresUDPEncapsulation = true
@@ -34,7 +34,7 @@ const (
 	darwinTunnelSetup     = 15 * time.Second
 )
 
-// utunHost is the vocat-netd surface the tunnel needs.
+// utunHost is the voneko-netd surface the tunnel needs.
 type utunHost interface {
 	OpenUTUN(ctx context.Context, unit int) (*os.File, string, error)
 	ConfigureIPv4(ctx context.Context, iface, address, peer string, mtu int) error

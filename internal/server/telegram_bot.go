@@ -566,7 +566,7 @@ func (bot *telegramBot) homeKeyboard() map[string]any {
 func (bot *telegramBot) sendMainMenu(ctx context.Context, config telegramRuntimeConfig, chatID int64) {
 	bot.clearInput(chatID, config.AdminID)
 	bot.sendMenuText(ctx, config, chatID,
-		"Vocat 控制中心\n\n请选择设备或直接查看全部设备状态。发送 /menu 可随时返回这里。",
+		"Voneko 控制中心\n\n请选择设备或直接查看全部设备状态。发送 /menu 可随时返回这里。",
 		telegramKeyboard(
 			[]map[string]string{telegramButton("📱 设备操作", "menu:devices")},
 			[]map[string]string{
@@ -798,7 +798,7 @@ func (bot *telegramBot) sendExpiredMenu(ctx context.Context, config telegramRunt
 
 func (bot *telegramBot) sendHelp(ctx context.Context, config telegramRuntimeConfig, chatID int64) {
 	text := strings.Join([]string{
-		"Vocat Telegram 控制", "",
+		"Voneko Telegram 控制", "",
 		"推荐直接发送 /menu，使用按钮完成设备和功能选择。以下命令仅用于兼容和高级操作：", "",
 		"/status [设备ID] — 查看设备、SIM、蜂窝与 VoWiFi 状态",
 		"/esim <设备ID> — 只读查看已安装 Profile",
@@ -2462,7 +2462,7 @@ func (bot *telegramBot) call(ctx context.Context, config telegramRuntimeConfig, 
 		return redactTelegramError(err, config.Token)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "vocat-telegram-bot/1")
+	request.Header.Set("User-Agent", "voneko-telegram-bot/1")
 	response, err := client.Do(request)
 	if err != nil {
 		return redactTelegramError(err, config.Token)
