@@ -153,22 +153,18 @@ struct ThreadView: View {
                     if let loadError {
                         Banner(message: loadError)
                     }
-                    ForEach(messages.indices, id: \.self) { index in
-                        let message = messages[index]
-                        let previous = index > 0 ? messages[index - 1] : nil
-                        let next = index + 1 < messages.count ? messages[index + 1] : nil
-                        if let date = message.date, !MessageGrouping.sameDay(previous, message) {
-                            DaySeparator(date: date)
-                        }
-                        MessageBubble(
-                            message: message,
-                            joinsPrevious: MessageGrouping.joins(previous, message),
-                            joinsNext: MessageGrouping.joins(message, next)
-                        )
-                        .id(message.id)
-                        .contextMenu {
-                            Button("拷贝") { copy(message.body ?? "") }
-                            Button("删除", role: .destructive) { Task { await delete(message) } }
+                    // Identified by message ID: scrollTo finds rows that are
+                    // not created yet only through the ForEach's own IDs.
+                    ForEach(MessageGrouping.rows(messages)) { row in
+                        VStack(spacing: 2) {
+                            if let date = row.message.date, row.startsDay {
+                                DaySeparator(date: date)
+                            }
+                            MessageBubble(message: row.message, joinsPrevious: row.joinsPrevious, joinsNext: row.joinsNext)
+                                .contextMenu {
+                                    Button("拷贝") { copy(row.message.body ?? "") }
+                                    Button("删除", role: .destructive) { Task { await delete(row.message) } }
+                                }
                         }
                     }
                 }
@@ -308,6 +304,29 @@ struct ThreadView: View {
 enum MessageGrouping {
     static let window: TimeInterval = 5 * 60
 
+    struct Row: Identifiable {
+        let message: SMSMessage
+        let startsDay: Bool
+        let joinsPrevious: Bool
+        let joinsNext: Bool
+
+        var id: SMSMessage.ID { message.id }
+    }
+
+    static func rows(_ messages: [SMSMessage]) -> [Row] {
+        messages.indices.map { index in
+            let message = messages[index]
+            let previous = index > 0 ? messages[index - 1] : nil
+            let next = index + 1 < messages.count ? messages[index + 1] : nil
+            return Row(
+                message: message,
+                startsDay: !sameDay(previous, message),
+                joinsPrevious: joins(previous, message),
+                joinsNext: joins(message, next)
+            )
+        }
+    }
+
     static func joins(_ first: SMSMessage?, _ second: SMSMessage?) -> Bool {
         guard let first, let second, first.isOutgoing == second.isOutgoing,
               let a = first.date, let b = second.date, sameDay(first, second)
@@ -366,7 +385,8 @@ struct MessageBubble: View {
                     message.isOutgoing ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.secondary),
                     in: shape
                 )
-                if !joinsNext {
+                // A message that did not go through says so even inside a group.
+                if !joinsNext || (message.isOutgoing && SMSOutcome.needsAttention(message)) {
                     HStack(spacing: 4) {
                         if let date = message.date {
                             Text(date, format: .dateTime.hour().minute())
@@ -490,9 +510,20 @@ enum SMSOutcome {
         }
     }
 
+    private static func state(_ message: SMSMessage) -> String? {
+        [message.deliveryState, message.status].compactMap { $0 }.first { !$0.isEmpty && $0 != "unknown" }
+    }
+
+    /// The message was not, or not fully, sent.
+    static func needsAttention(_ message: SMSMessage) -> Bool {
+        switch state(message) {
+        case "partially_accepted_by_modem", "region_blocked", "failed", "rejected_by_modem", "setup_failed": true
+        default: false
+        }
+    }
+
     static func deliveryLabel(_ message: SMSMessage) -> String? {
-        let state = [message.deliveryState, message.status].compactMap { $0 }.first { !$0.isEmpty && $0 != "unknown" }
-        switch state {
+        switch state(message) {
         case "delivered": return String(localized: "已送达")
         case "accepted_by_modem", "accepted_by_ims", "unconfirmed_without_reference", "reference_returned_without_final":
             return String(localized: "已发送")

@@ -1,0 +1,94 @@
+import Foundation
+import Testing
+import VoCatKit
+@testable import VoCat
+
+private func decode<T: Decodable>(_ json: String) throws -> T {
+    try JSONDecoder().decode(T.self, from: Data(json.utf8))
+}
+
+@Suite struct LogDayTests {
+    private func row(_ id: Int, _ time: String) throws -> LogRow {
+        LogRow(id: id, entry: try decode(#"{"time":"\#(time)","level":"info","message":"m"}"#))
+    }
+
+    @Test func sectionKeepsItsIDWhenOldRowsAreTrimmed() throws {
+        let rows = try (0..<5).map { try row($0, "2026-12-23T12:00:0\($0)Z") }
+        let before = LogDay.group(rows)
+        let after = LogDay.group(Array(rows.dropFirst()))
+        #expect(rows[0].day != nil)
+        #expect(before.count == 1)
+        #expect(before.map(\.id) == after.map(\.id))
+    }
+
+    @Test func repeatedDayGetsDistinctIDs() throws {
+        let days = LogDay.group([
+            try row(0, "2026-12-23T12:00:00Z"), try row(1, "2026-12-20T12:00:00Z"), try row(2, "2026-12-23T12:00:01Z"),
+        ])
+        #expect(days.count == 3)
+        #expect(Set(days.map(\.id)).count == 3)
+    }
+}
+
+@Suite struct DeliveryStateTests {
+    private func message(_ state: String) throws -> SMSMessage {
+        try decode(#"{"id":1,"deviceId":"d","peer":"1","direction":"outbound","body":"x","timestamp":"2026-12-23T12:00:00Z","status":"\#(state)"}"#)
+    }
+
+    @Test func unsentStatesNeedAttention() throws {
+        for state in ["failed", "rejected_by_modem", "setup_failed", "region_blocked", "partially_accepted_by_modem"] {
+            #expect(SMSOutcome.needsAttention(try message(state)), "\(state)")
+        }
+        for state in ["delivered", "accepted_by_modem", "accepted_by_ims", "unknown", ""] {
+            #expect(!SMSOutcome.needsAttention(try message(state)), "\(state)")
+        }
+    }
+}
+
+@Suite struct ChannelDraftTests {
+    private let telegram = NotificationChannel.all[0]
+    private let stored: NotificationDocument = [
+        "enabled": .bool(true), "bot_token": .string(SecretMask.value), "chat_id": .string("1"), "hidden": .string("kept"),
+    ]
+
+    @Test func untouchedDraftIsCleanAndUnchanged() {
+        let draft = ChannelDraft(channel: telegram, original: stored)
+        #expect(!draft.dirty)
+        #expect(draft.composed() == stored)
+    }
+
+    @Test func editChangesOnlyItsField() {
+        var draft = ChannelDraft(channel: telegram, original: stored)
+        draft.texts["chat_id"] = "2"
+        var expected = stored
+        expected["chat_id"] = .string("2")
+        #expect(draft.dirty)
+        #expect(draft.composed() == expected)
+    }
+}
+
+@MainActor
+@Suite struct SettingsDraftTests {
+    @Test func reloadKeepsUnsavedEdits() async {
+        let draft = SettingsDraft<String>()
+        await draft.load { "stored" }
+        #expect(draft.value == "stored")
+        draft.value = "edited"
+        await draft.load { "newer" }
+        #expect(draft.value == "edited")
+        draft.revert()
+        await draft.load { "newer" }
+        #expect(draft.value == "newer")
+    }
+
+    @Test func editMadeDuringReloadWins() async {
+        let draft = SettingsDraft<String>()
+        await draft.load { "stored" }
+        await draft.load {
+            await MainActor.run { draft.value = "edited" }
+            return "newer"
+        }
+        #expect(draft.value == "edited")
+        #expect(draft.dirty)
+    }
+}

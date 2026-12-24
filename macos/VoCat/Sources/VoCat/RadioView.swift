@@ -133,6 +133,7 @@ struct RadioView: View {
             lock = try? await model.client.cellLock(deviceID: device.id)
             cells = try? await model.client.cells(deviceID: device.id)
             error = nil
+        } catch is CancellationError {
         } catch {
             self.error = error.userMessage
         }

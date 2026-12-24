@@ -61,7 +61,7 @@ jobs:
       - name: Check bundle
         run: |
           app=macos/VoCat/.build/VoCat.app/Contents
-          for f in MacOS/VoCat Helpers/vocat Helpers/vocat-netd Library/LaunchAgents/com.vocat.agent.plist Library/LaunchDaemons/com.vocat.netd.plist Resources/Licenses/libusb-LGPL-2.1.txt Resources/en.lproj/Localizable.strings; do
+          for f in MacOS/VoCat Helpers/vocat Helpers/vocat-netd Library/LaunchAgents/com.vocat.agent.plist Library/LaunchDaemons/com.vocat.netd.plist Resources/Licenses/libusb-LGPL-2.1.txt Resources/en.lproj/Localizable.strings Resources/Assets.car Resources/AppIcon.icns; do
             test -e "$app/$f" || { echo "missing $f"; exit 1; }
           done
           otool -L "$app/Helpers/vocat" | grep -q '@executable_path/../Frameworks/libusb'
