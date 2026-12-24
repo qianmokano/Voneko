@@ -260,7 +260,18 @@
         }
       }
     },
+    "32 位十六进制字符": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "32 hexadecimal characters"
+          }
+        }
+      }
+    },
     "94016": {},
+    "API Token": {},
     "API 地址": {
       "localizations": {
         "en": {
@@ -313,6 +324,8 @@
       }
     },
     "AT+CSQ": {},
+    "App ID": {},
+    "AppSecret": {},
     "Bark": {},
     "Bot Token": {},
     "CA": {},
@@ -320,6 +333,16 @@
     "CID %lld": {},
     "CPU": {},
     "Chat ID": {},
+    "Cloudflare 账户 ID": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloudflare account ID"
+          }
+        }
+      }
+    },
     "E911 地址只适用于美国运营商的 SIM 卡。": {
       "localizations": {
         "en": {
@@ -382,6 +405,16 @@
     "IPv4": {},
     "IPv4v6": {},
     "IPv6": {},
+    "JSON 请求体模板": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JSON body template"
+          }
+        }
+      }
+    },
     "LTE 小区": {
       "localizations": {
         "en": {
@@ -454,6 +487,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "QMI handles network registration and data sessions; AT handles SIM/eSIM, radio, SMS, calls and terminal commands."
+          }
+        }
+      }
+    },
+    "QQ 机器人": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ bot"
+          }
+        }
+      }
+    },
+    "QQ 绑定二维码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ binding code"
           }
         }
       }
@@ -556,6 +609,16 @@
     "SOCKS5": {},
     "Telegram": {},
     "Token": {},
+    "Token 需要 Workers AI 权限，只保存在本机数据库中。关闭转写并清空账户 ID 可以删除它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token needs the Workers AI permission and is stored only in this Mac's database. To remove it, turn off transcription and clear the account ID."
+          }
+        }
+      }
+    },
     "UDP": {},
     "UDP · %lld ms": {},
     "URL": {},
@@ -1151,6 +1214,16 @@
         }
       }
     },
+    "保存后，超过时间的内容会在一分钟内删除，无法恢复。删除来电记录时，录音和转写文本也会一起删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After you save, anything older is deleted within a minute and can't be recovered. Deleting a call record also deletes its recording and transcript."
+          }
+        }
+      }
+    },
     "保留": {
       "localizations": {
         "en": {
@@ -1167,6 +1240,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep for"
+          }
+        }
+      }
+    },
+    "保留时间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep For"
           }
         }
       }
@@ -1317,6 +1400,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disable “%@”?"
+          }
+        }
+      }
+    },
+    "全部": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
           }
         }
       }
@@ -1511,12 +1604,52 @@
         }
       }
     },
+    "删除录音…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Recording…"
+          }
+        }
+      }
+    },
+    "删除来电记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Call"
+          }
+        }
+      }
+    },
     "删除设备…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Remove Device…"
+          }
+        }
+      }
+    },
+    "删除这条来电记录？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this call?"
+          }
+        }
+      }
+    },
+    "删除这段录音？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this recording?"
           }
         }
       }
@@ -1557,6 +1690,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free space"
+          }
+        }
+      }
+    },
+    "加密密钥": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encryption key"
           }
         }
       }
@@ -1691,6 +1834,16 @@
         }
       }
     },
+    "取消绑定": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
     "另有 %lld 台已添加的设备未列出。": {
       "localizations": {
         "en": {
@@ -1721,6 +1874,16 @@
         }
       }
     },
+    "只删除收到的验证码短信。保存后，已经超时的会立即删除，无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletes only received messages with verification codes. After you save, those already past the limit are deleted right away and can't be recovered."
+          }
+        }
+      }
+    },
     "只影响蜂窝网络下的 IMS，与 VoWiFi 无关。": {
       "localizations": {
         "en": {
@@ -1737,6 +1900,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only public HTTPS URLs are supported. The plugin is enabled as soon as it's installed, and its background program starts."
+          }
+        }
+      }
+    },
+    "只记录来电": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log only"
           }
         }
       }
@@ -1777,6 +1950,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Optional"
+          }
+        }
+      }
+    },
+    "可选，16、24 或 32 个英文字符。需要在 Bark App 中设置相同的密钥，算法选 AES、CBC 和 pkcs7。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional: 16, 24 or 32 ASCII characters. Set the same key in the Bark app, with AES, CBC and pkcs7."
           }
         }
       }
@@ -1971,6 +2154,16 @@
         }
       }
     },
+    "在 QQ 中把这段绑定码私聊发给机器人：": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In QQ, send this code to the bot in a direct message:"
+          }
+        }
+      }
+    },
     "在哪里运行": {
       "localizations": {
         "en": {
@@ -2041,6 +2234,16 @@
         }
       }
     },
+    "处理失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        }
+      }
+    },
     "失败": {
       "localizations": {
         "en": {
@@ -2067,6 +2270,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "If this profile is using VoWiFi, it reconnects through the new proxy immediately."
+          }
+        }
+      }
+    },
+    "存储…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save…"
           }
         }
       }
@@ -2147,6 +2360,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Password"
+          }
+        }
+      }
+    },
+    "对方在接听前挂断了电话。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The caller hung up before the call was answered."
+          }
+        }
+      }
+    },
+    "对方已挂断": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caller hung up"
           }
         }
       }
@@ -2497,12 +2730,52 @@
         }
       }
     },
+    "已录音": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorded"
+          }
+        }
+      }
+    },
+    "已拒接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejected"
+          }
+        }
+      }
+    },
     "已拷贝": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Copied"
+          }
+        }
+      }
+    },
+    "已按这张卡的策略只记录来电。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The call was only logged, following this SIM's policy."
+          }
+        }
+      }
+    },
+    "已按这张卡的策略拒接。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The call was rejected, following this SIM's policy."
           }
         }
       }
@@ -2563,6 +2836,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirmed. VoWiFi is reconnecting to turn on Wi-Fi Calling."
+          }
+        }
+      }
+    },
+    "已绑定，通知会发给这个 QQ 用户。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked. Notifications will go to this QQ user."
           }
         }
       }
@@ -2683,6 +2966,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "Current APN"
+          }
+        }
+      }
+    },
+    "当前设备或网络不支持这项来电策略。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device or network doesn't support the policy."
+          }
+        }
+      }
+    },
+    "录音": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording"
+          }
+        }
+      }
+    },
+    "录音中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording…"
+          }
+        }
+      }
+    },
+    "录音和转写文本会一并删除，无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its recording and transcript are deleted too. This can't be undone."
+          }
+        }
+      }
+    },
+    "录音已删除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording deleted"
+          }
+        }
+      }
+    },
+    "录音已清除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording removed"
+          }
+        }
+      }
+    },
+    "录音已清除，无法播放。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recording was removed and can't be played."
           }
         }
       }
@@ -2877,6 +3230,36 @@
         }
       }
     },
+    "扫码后选择机器人，会自动填好 App ID 和 AppSecret。绑定码适合已经填写了这两项的机器人。绑定成功后会自动保存。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the code and choose a bot to fill in the App ID and AppSecret automatically. Use a binding code if you've already entered both. The result is saved automatically."
+          }
+        }
+      }
+    },
+    "扫码绑定…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan Code…"
+          }
+        }
+      }
+    },
+    "拒接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject"
+          }
+        }
+      }
+    },
     "拨打": {
       "localizations": {
         "en": {
@@ -3013,6 +3396,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Interface"
+          }
+        }
+      }
+    },
+    "接听并录音": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer and record"
+          }
+        }
+      }
+    },
+    "接听并录音会自动接听，最长录 5 分钟。VoWiFi 和部分移远模组支持录音。请先确认当地法律允许录音。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Answer and record” picks up automatically and records for up to 5 minutes. Recording works over VoWiFi and on some Quectel modems. Check that recording calls is legal where you are."
+          }
+        }
+      }
+    },
+    "接收人": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipient"
+          }
+        }
+      }
+    },
+    "接收人 OpenID": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipient OpenID"
+          }
+        }
+      }
+    },
+    "接收设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device"
           }
         }
       }
@@ -3157,6 +3590,36 @@
         }
       }
     },
+    "搜索号码或设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search numbers or devices"
+          }
+        }
+      }
+    },
+    "播放": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play"
+          }
+        }
+      }
+    },
+    "播放位置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback position"
+          }
+        }
+      }
+    },
     "操作": {
       "localizations": {
         "en": {
@@ -3197,12 +3660,42 @@
         }
       }
     },
+    "收到多久后删除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete after"
+          }
+        }
+      }
+    },
     "收到或发出的短信会显示在这里。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Messages you send and receive appear here."
+          }
+        }
+      }
+    },
+    "收到来电": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incoming call"
+          }
+        }
+      }
+    },
+    "收到的来电会显示在这里。可以为每张卡设置自动拒接或接听录音。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incoming calls appear here. Each SIM can be set to reject calls or to answer and record them."
           }
         }
       }
@@ -3263,6 +3756,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New Automatic Task"
+          }
+        }
+      }
+    },
+    "新录音会上传到 Cloudflare Workers AI 识别，可能产生费用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New recordings are uploaded to Cloudflare Workers AI, which may cost money."
           }
         }
       }
@@ -3339,12 +3842,42 @@
         }
       }
     },
+    "无法执行策略": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Policy not supported"
+          }
+        }
+      }
+    },
+    "无法播放这段录音。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This recording can't be played."
+          }
+        }
+      }
+    },
     "无法解码此短信": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "This message couldn't be decoded"
+          }
+        }
+      }
+    },
+    "无法读取来电": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't Load Calls"
           }
         }
       }
@@ -3509,6 +4042,16 @@
         }
       }
     },
+    "更换接收人": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change recipient"
+          }
+        }
+      }
+    },
     "更新地址": {
       "localizations": {
         "en": {
@@ -3669,6 +4212,16 @@
         }
       }
     },
+    "未知号码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown number"
+          }
+        }
+      }
+    },
     "未确认": {
       "localizations": {
         "en": {
@@ -3765,6 +4318,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bot URLs (one per line)"
+          }
+        }
+      }
+    },
+    "来电": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calls"
+          }
+        }
+      }
+    },
+    "来电处理完后才能删除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can delete this call once it has been handled"
+          }
+        }
+      }
+    },
+    "来电时": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a call comes in"
+          }
+        }
+      }
+    },
+    "来电策略": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call Policy"
+          }
+        }
+      }
+    },
+    "来电策略、录音保留时间和转写": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call policies, retention and transcription"
+          }
+        }
+      }
+    },
+    "来电记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call records"
+          }
+        }
+      }
+    },
+    "来电记录和已有的转写文本会保留。录音删除后无法恢复。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The call record and any transcript are kept. The recording can't be recovered."
+          }
+        }
+      }
+    },
+    "来电设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call Settings"
+          }
+        }
+      }
+    },
+    "来电设置…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call Settings…"
           }
         }
       }
@@ -3985,6 +4628,16 @@
         }
       }
     },
+    "正在处理这次来电。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This call is being handled."
+          }
+        }
+      }
+    },
     "正在安装…": {
       "localizations": {
         "en": {
@@ -4035,12 +4688,32 @@
         }
       }
     },
+    "正在转写…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing…"
+          }
+        }
+      }
+    },
     "正在连接": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Connecting"
+          }
+        }
+      }
+    },
+    "正在连接 QQ 开放平台…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to the QQ platform…"
           }
         }
       }
@@ -4171,6 +4844,16 @@
         }
       }
     },
+    "永久保留": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forever"
+          }
+        }
+      }
+    },
     "没有国家规则。": {
       "localizations": {
         "en": {
@@ -4221,12 +4904,32 @@
         }
       }
     },
+    "没有来电": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Calls"
+          }
+        }
+      }
+    },
     "没有短信": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "No Messages"
+          }
+        }
+      }
+    },
+    "没有符合条件的来电": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Matching Calls"
           }
         }
       }
@@ -4251,6 +4954,16 @@
         }
       }
     },
+    "没有识别到语音。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No speech was recognized."
+          }
+        }
+      }
+    },
     "没有读到 SIM 卡。": {
       "localizations": {
         "en": {
@@ -4267,6 +4980,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No cells detected."
+          }
+        }
+      }
+    },
+    "没能保存这次来电的录音。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recording of this call couldn't be saved."
+          }
+        }
+      }
+    },
+    "没能完成这次来电的处理。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This call couldn't be handled completely."
           }
         }
       }
@@ -4471,12 +5204,32 @@
         }
       }
     },
+    "用手机 QQ 扫描二维码，然后选择机器人。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the code with QQ on your phone, then choose a bot."
+          }
+        }
+      }
+    },
     "用此设备发短信": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Send an SMS from this device"
+          }
+        }
+      }
+    },
+    "用绑定码…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Binding Code…"
           }
         }
       }
@@ -4507,6 +5260,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "App language"
+          }
+        }
+      }
+    },
+    "留空则使用默认格式。可用变量：{{event}}、{{title}}、{{message}}、{{number}}、{{content}}、{{time}}、{{device_label}} 等，例如 {\"text\": {{message}}}。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave empty for the default format. Variables include {{event}}, {{title}}, {{message}}, {{number}}, {{content}}, {{time}} and {{device_label}}, for example {\"text\": {{message}}}."
           }
         }
       }
@@ -4631,6 +5394,16 @@
         }
       }
     },
+    "移除已保存的密钥，改为不加密": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the saved key and stop encrypting"
+          }
+        }
+      }
+    },
     "立即排队运行一次，不影响下次计划时间": {
       "localizations": {
         "en": {
@@ -4687,6 +5460,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Awaiting approval"
+          }
+        }
+      }
+    },
+    "等待绑定，%@ 后过期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting to be linked; expires in %@"
+          }
+        }
+      }
+    },
+    "等待转写": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for transcription"
+          }
+        }
+      }
+    },
+    "筛选": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
           }
         }
       }
@@ -4817,6 +5620,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Profiles bound to this proxy won't fall back to a direct connection. Their VoWiFi will fail to connect until you re-enable the proxy or remove the bindings."
+          }
+        }
+      }
+    },
+    "绑定后自动填写": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filled in when linked"
+          }
+        }
+      }
+    },
+    "绑定失败：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linking failed: %@"
+          }
+        }
+      }
+    },
+    "绑定已过期，请重新开始。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code expired. Start again."
+          }
+        }
+      }
+    },
+    "绑定接收人": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link recipient"
           }
         }
       }
@@ -5041,6 +5884,16 @@
         }
       }
     },
+    "自动删除验证码短信": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete verification codes automatically"
+          }
+        }
+      }
+    },
     "自动挂断": {
       "localizations": {
         "en": {
@@ -5057,6 +5910,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Auto-clear modem SMS storage"
+          }
+        }
+      }
+    },
+    "自动转写录音": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe recordings automatically"
           }
         }
       }
@@ -5451,6 +6314,16 @@
         }
       }
     },
+    "读卡器自己没有 IMEI。部分运营商的 VoWiFi 需要它，可以填写你自己的手机或模组的 IMEI（15 位数字）。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A card reader has no IMEI of its own, but some carriers need one for VoWiFi. You can enter the 15-digit IMEI of your own phone or modem."
+          }
+        }
+      }
+    },
     "调试": {
       "localizations": {
         "en": {
@@ -5497,6 +6370,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Follow System uses the setting in System Settings → General → Language & Region."
+          }
+        }
+      }
+    },
+    "转写": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription"
+          }
+        }
+      }
+    },
+    "转写失败。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription failed."
+          }
+        }
+      }
+    },
+    "转写成功后删除录音": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the recording once transcribed"
+          }
+        }
+      }
+    },
+    "转写文本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
           }
         }
       }
@@ -5691,6 +6604,16 @@
         }
       }
     },
+    "这通来电仍在处理中，请稍后再删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This call is still being handled. Try deleting it later."
+          }
+        }
+      }
+    },
     "连接": {
       "localizations": {
         "en": {
@@ -5857,6 +6780,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notification language"
+          }
+        }
+      }
+    },
+    "通话结束后即可播放录音。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can play the recording once the call ends."
           }
         }
       }

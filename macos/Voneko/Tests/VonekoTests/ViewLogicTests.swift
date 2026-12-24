@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import Testing
 import VonekoKit
@@ -65,6 +66,14 @@ private func decode<T: Decodable>(_ json: String) throws -> T {
         #expect(draft.dirty)
         #expect(draft.composed() == expected)
     }
+
+    @Test func clearingSecretsIsAskedForOnlyWhenOn() {
+        var draft = ChannelDraft(channel: telegram, original: stored)
+        draft.document[ChannelDraft.clearSecretsKey] = .bool(true)
+        #expect(draft.dirty && draft.composed()[ChannelDraft.clearSecretsKey] == .bool(true))
+        draft.document[ChannelDraft.clearSecretsKey] = .bool(false)
+        #expect(!draft.dirty)
+    }
 }
 
 @MainActor
@@ -90,5 +99,16 @@ private func decode<T: Decodable>(_ json: String) throws -> T {
         }
         #expect(draft.value == "edited")
         #expect(draft.dirty)
+    }
+}
+
+@MainActor @Suite struct QQBotBindingTests {
+    @Test func qrCodeCanBeRead() throws {
+        let link = "https://q.qq.com/qqbot/openclaw/connect.html?task_id=abc&source=voneko"
+        let image = try #require(QQBotBindingSection.qrCode(link))
+        let bitmap = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let scaled = CIImage(cgImage: bitmap).samplingNearest().transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: nil)
+        #expect((detector?.features(in: scaled).first as? CIQRCodeFeature)?.messageString == link)
     }
 }

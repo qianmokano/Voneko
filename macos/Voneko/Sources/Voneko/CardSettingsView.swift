@@ -39,6 +39,13 @@ struct CardSettingsView: View {
             }
             if let iccid {
                 simSection(iccid)
+                Section {
+                    IncomingCallPolicyPicker(iccid: iccid)
+                } header: {
+                    Text("来电")
+                } footer: {
+                    IncomingCallPolicyFooter()
+                }
                 apnSection
                 pdpSection
                 mbnSection

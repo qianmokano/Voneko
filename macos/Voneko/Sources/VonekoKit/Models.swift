@@ -210,6 +210,13 @@ public extension VonekoClient {
     static func escape(_ component: String) -> String {
         component.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) ?? component
     }
+
+    /// For query values, where a bare `+` means a space (phone numbers!) and
+    /// `&` or `=` would end the value.
+    static func escapeQuery(_ value: String) -> String {
+        let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        return value.addingPercentEncoding(withAllowedCharacters: unreserved) ?? value
+    }
 }
 
 extension ModemSummary {
