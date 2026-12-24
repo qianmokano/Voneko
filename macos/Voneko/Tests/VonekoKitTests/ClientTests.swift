@@ -75,6 +75,8 @@ final class TestSocketServer: @unchecked Sendable {
     let path: String
     private let listener: Int32
     private let respond: @Sendable (String, Int32) -> Void
+    private let lock = NSLock()
+    private var stopped = false
 
     init(respond: @escaping @Sendable (_ request: String, _ client: Int32) -> Void) throws {
         path = "/tmp/vonekokit-\(UUID().uuidString.prefix(8)).sock"
@@ -97,9 +99,17 @@ final class TestSocketServer: @unchecked Sendable {
     }
 
     private func serve() {
+        // Only this thread closes the listener. Closed elsewhere, its number
+        // could go to another test's server while accept() still uses it here,
+        // and this server would take that test's connections.
+        defer { close(listener) }
         while true {
             let client = accept(listener, nil, nil)
             if client < 0 { return }
+            if lock.withLock({ stopped }) {
+                close(client)
+                return
+            }
             var one: Int32 = 1
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
             Thread.detachNewThread { [self] in
@@ -122,8 +132,9 @@ final class TestSocketServer: @unchecked Sendable {
     }
 
     func stop() {
-        shutdown(listener, SHUT_RDWR)
-        close(listener)
+        lock.withLock { stopped = true }
+        // Wake accept() with one last connection.
+        _ = VonekoClient.legacyServiceIsRunning(socketPath: path)
         unlink(path)
     }
 }
