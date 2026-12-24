@@ -89,6 +89,7 @@ const (
 	MinUTUNUnit = 100
 	MaxUTUNUnit = 999
 	MinMTU      = 576
+	MinIPv6MTU  = 1280
 	MaxMTU      = 9000
 )
 
@@ -132,6 +133,9 @@ func (request Request) validate() error {
 		}
 		if request.Prefix < 1 || request.Prefix > 128 {
 			return fmt.Errorf("IPv6 prefix %d outside 1-128", request.Prefix)
+		}
+		if request.MTU != 0 && (request.MTU < MinIPv6MTU || request.MTU > MaxMTU) {
+			return fmt.Errorf("IPv6 MTU %d outside %d-%d", request.MTU, MinIPv6MTU, MaxMTU)
 		}
 		return nil
 	case OpAddScopedDefault:

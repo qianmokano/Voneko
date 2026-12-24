@@ -150,6 +150,7 @@ func TestIPv6Requests(t *testing.T) {
 		{Op: OpConfigureIPv6, Interface: "utun900", Address: "10.0.0.1", Prefix: 64},
 		{Op: OpConfigureIPv6, Interface: "utun900", Address: "fe80::1", Prefix: 64},
 		{Op: OpConfigureIPv6, Interface: "utun900", Address: "2001:db8::5", Prefix: 129},
+		{Op: OpConfigureIPv6, Interface: "utun900", Address: "2001:db8::5", Prefix: 64, MTU: 1160},
 		{Op: OpAddScopedDefault, Interface: "utun900", Family: "link"},
 	} {
 		if err := request.validate(); err == nil {

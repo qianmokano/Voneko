@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"vocat/internal/netd"
 	"vocat/internal/tunbridge"
 )
@@ -27,7 +29,9 @@ import (
 const platformRequiresUDPEncapsulation = true
 
 const (
-	darwinTunnelMTU = 1380
+	darwinTunnelMTU           = 1380
+	darwinTunnelCompatIPv6MTU = 1280
+	darwinTunnelCompatIPv4MTU = 1160
 	// VoWiFi tunnels use units 900-999; cellular data uses 100-899.
 	darwinTunnelUnitBase  = 900
 	darwinTunnelUnitRange = 100
@@ -38,7 +42,7 @@ const (
 type utunHost interface {
 	OpenUTUN(ctx context.Context, unit int) (*os.File, string, error)
 	ConfigureIPv4(ctx context.Context, iface, address, peer string, mtu int) error
-	ConfigureIPv6(ctx context.Context, iface, address string, prefix int) error
+	ConfigureIPv6(ctx context.Context, iface, address string, prefix, mtu int) error
 	AddScopedDefaultFamily(ctx context.Context, iface, family string) error
 	Close() error
 }
@@ -52,6 +56,8 @@ func defaultChildSAInstaller() ChildSAInstaller { return darwinUserspaceInstalle
 type darwinUserspaceInstaller struct{}
 
 type darwinUserspaceHandle struct {
+	incomingRTP incomingRTPReceivers
+
 	config ChildSAConfig
 	tunnel *espTunnel
 	tun    *os.File
@@ -69,6 +75,30 @@ type darwinUserspaceHandle struct {
 }
 
 func (*darwinUserspaceHandle) DataplaneMode() string { return "userspace" }
+
+func (handle *darwinUserspaceHandle) registerIncomingRTP(
+	local *net.UDPAddr,
+	deliver func(*net.UDPAddr, []byte) bool,
+) (func(), bool) {
+	handle.mu.Lock()
+	defer handle.mu.Unlock()
+	if handle.closed {
+		return nil, false
+	}
+	return handle.incomingRTP.register(handle.config, local, deliver)
+}
+
+// tunnelMTU is one value per utun. IPv6 needs at least 1280, so a dual-stack
+// tunnel can't use the smaller IPv4 value.
+func tunnelMTU(config ChildSAConfig) int {
+	if !config.MTUCompatibility {
+		return darwinTunnelMTU
+	}
+	if config.InnerLocalIPv6 != nil {
+		return darwinTunnelCompatIPv6MTU
+	}
+	return darwinTunnelCompatIPv4MTU
+}
 
 func darwinTunnelUnit(name string) int {
 	hash := fnv.New32a()
@@ -135,8 +165,9 @@ func (darwinUserspaceInstaller) Install(ctx context.Context, config ChildSAConfi
 // traffic selectors; nothing else on the host routes into it.
 func (handle *darwinUserspaceHandle) configure(ctx context.Context) error {
 	name := handle.config.Name
+	mtu := tunnelMTU(handle.config)
 	if local := handle.config.InnerLocalIPv4; local != nil {
-		if err := handle.host.ConfigureIPv4(ctx, name, local.String(), local.String(), darwinTunnelMTU); err != nil {
+		if err := handle.host.ConfigureIPv4(ctx, name, local.String(), local.String(), mtu); err != nil {
 			return fmt.Errorf("ike: assign utun IPv4 address: %w", err)
 		}
 		if err := handle.host.AddScopedDefaultFamily(ctx, name, netd.FamilyInet); err != nil {
@@ -148,7 +179,7 @@ func (handle *darwinUserspaceHandle) configure(ctx context.Context) error {
 		if prefix == 0 || prefix > 128 {
 			prefix = 128
 		}
-		if err := handle.host.ConfigureIPv6(ctx, name, local.String(), prefix); err != nil {
+		if err := handle.host.ConfigureIPv6(ctx, name, local.String(), prefix, mtu); err != nil {
 			return fmt.Errorf("ike: assign utun IPv6 address: %w", err)
 		}
 		if err := handle.host.AddScopedDefaultFamily(ctx, name, netd.FamilyInet6); err != nil {
@@ -168,6 +199,7 @@ func (handle *darwinUserspaceHandle) logger() *slog.Logger {
 func (handle *darwinUserspaceHandle) copyTUNToRelay() {
 	defer handle.wait.Done()
 	buffer := make([]byte, 65535)
+	reportedMTUError := false
 	for {
 		count, err := handle.tun.Read(buffer)
 		if err != nil {
@@ -177,7 +209,7 @@ func (handle *darwinUserspaceHandle) copyTUNToRelay() {
 			return
 		}
 		packet, ok := tunbridge.Unframe(buffer[:count])
-		if !ok {
+		if !ok || !userspaceOutboundPacketAllowed(packet, handle.config) {
 			continue
 		}
 		protected, err := handle.tunnel.seal(packet)
@@ -191,9 +223,20 @@ func (handle *darwinUserspaceHandle) copyTUNToRelay() {
 			return
 		}
 		if err := handle.relay.SendESP(handle.runContext, protected); err != nil {
-			if handle.runContext.Err() == nil {
-				handle.fail(fmt.Errorf("ike: relay outbound ESP: %w", err))
+			if handle.runContext.Err() != nil {
+				return
 			}
+			if errors.Is(err, unix.EMSGSIZE) {
+				// The outer path rejected this datagram. Smaller packets can
+				// still use the same Child SA.
+				if !reportedMTUError {
+					handle.logger().Warn("Dropped an ESP datagram that exceeds the outer path MTU",
+						"interface", handle.config.Name, "esp_bytes", len(protected))
+					reportedMTUError = true
+				}
+				continue
+			}
+			handle.fail(fmt.Errorf("ike: relay outbound ESP: %w", err))
 			return
 		}
 	}
@@ -211,9 +254,13 @@ func (handle *darwinUserspaceHandle) copyRelayToTUN() {
 			}
 			return
 		}
-		cleartext, err := handle.tunnel.open(buffer[:count])
+		cleartext, err := openUserspaceInbound(handle.tunnel, &handle.incomingRTP, buffer[:count])
 		if err != nil {
 			// Forged, replayed or out-of-selector input is dropped.
+			continue
+		}
+		if cleartext == nil {
+			// Refused by policy, or delivered to an incoming-call recording.
 			continue
 		}
 		copy(frame[tunbridge.HeaderSize:], cleartext)
@@ -264,6 +311,9 @@ func (handle *darwinUserspaceHandle) Close(context.Context) error {
 	// pending Read.
 	tunErr := handle.tun.Close()
 	handle.wait.Wait()
+	handle.incomingRTP.mu.Lock()
+	handle.incomingRTP.listeners = nil
+	handle.incomingRTP.mu.Unlock()
 	hostErr := handle.host.Close()
 	if errors.Is(tunErr, os.ErrClosed) {
 		tunErr = nil

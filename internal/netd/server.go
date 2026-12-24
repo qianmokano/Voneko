@@ -20,7 +20,7 @@ import (
 type System interface {
 	OpenUTUN(unit int) (*os.File, string, error)
 	ConfigureIPv4(iface, address, peer string, mtu int) error
-	ConfigureIPv6(iface, address string, prefix int) error
+	ConfigureIPv6(iface, address string, prefix, mtu int) error
 	AddScopedDefault(iface, family string) error
 	RemoveScopedDefault(iface, family string) error
 	// UTUNOwnsAddress reports whether address is assigned to a utun in the
@@ -168,7 +168,7 @@ func (server *Server) dispatch(state *session, request Request) (Response, *os.F
 		if !state.utuns[request.Interface] {
 			return Response{Error: "interface was not opened by this connection"}, nil
 		}
-		if err := server.System.ConfigureIPv6(request.Interface, request.Address, request.Prefix); err != nil {
+		if err := server.System.ConfigureIPv6(request.Interface, request.Address, request.Prefix, request.MTU); err != nil {
 			return Response{Error: err.Error()}, nil
 		}
 		return Response{OK: true, Interface: request.Interface}, nil

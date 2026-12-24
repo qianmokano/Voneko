@@ -2291,6 +2291,16 @@
         }
       }
     },
+    "已不再支持拨打电话，此任务不会运行。请改用其他操作，或删除此任务。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Placing calls is no longer supported, so this task won't run. Choose another action or delete the task."
+          }
+        }
+      }
+    },
     "已保存": {
       "localizations": {
         "en": {

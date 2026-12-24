@@ -26,7 +26,7 @@ type fakeSystem struct {
 	ipsecErr   error
 }
 
-func (system *fakeSystem) ConfigureIPv6(iface, address string, prefix int) error {
+func (system *fakeSystem) ConfigureIPv6(iface, address string, prefix, _ int) error {
 	system.mu.Lock()
 	defer system.mu.Unlock()
 	system.configured = append(system.configured, iface+" "+address+"/"+strconv.Itoa(prefix))
