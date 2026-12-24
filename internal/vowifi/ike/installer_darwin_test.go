@@ -58,7 +58,7 @@ func (host *fakeUTUNHost) ConfigureIPv4(_ context.Context, _, address, _ string,
 	return host.record("ipv4 " + address)
 }
 
-func (host *fakeUTUNHost) ConfigureIPv6(_ context.Context, _, address string, _ int) error {
+func (host *fakeUTUNHost) ConfigureIPv6(_ context.Context, _, address string, _, _ int) error {
 	return host.record("ipv6 " + address)
 }
 
@@ -247,6 +247,121 @@ func TestDarwinTunnelUnitRange(t *testing.T) {
 		unit := darwinTunnelUnit(name)
 		if unit < 900 || unit > 999 {
 			t.Fatalf("unit %d for %q", unit, name)
+		}
+	}
+}
+
+// A peer that negotiated wildcard selectors must not get packets from
+// addresses IKE didn't assign, nor reconfigure the host through the tunnel.
+func TestDarwinUserspaceTunnelAppliesPacketPolicy(t *testing.T) {
+	host := &fakeUTUNHost{}
+	withFakeHost(t, host)
+	relay := &channelRelay{outbound: make(chan []byte, 4), inbound: make(chan []byte, 4)}
+	config := darwinTestConfig(relay)
+	wildcard := []trafficSelector{{EndPort: 65535, StartIP: net.IPv4zero.To4(), EndIP: net.IPv4bcast.To4()}}
+	config.InitiatorSelectors, config.ResponderSelectors = wildcard, wildcard
+	installed, err := darwinUserspaceInstaller{}.Install(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer installed.Close(context.Background())
+	handle := installed.(*darwinUserspaceHandle)
+
+	pcscf := config.PCSCF[0]
+	for _, source := range []net.IP{net.IPv4(192, 0, 2, 20), config.InnerLocalIPv4} {
+		if _, err := host.kernel.Write(append([]byte{0, 0, 0, 2}, udpPacket(source, pcscf, 42000, 5060, []byte("x"))...)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	peerConfig := config
+	peerConfig.InboundSPI, peerConfig.OutboundSPI = config.OutboundSPI, config.InboundSPI
+	peerConfig.InboundEncKey, peerConfig.OutboundEncKey = config.OutboundEncKey, config.InboundEncKey
+	peerConfig.InboundAuthKey, peerConfig.OutboundAuthKey = config.OutboundAuthKey, config.InboundAuthKey
+	peer, err := newESPTunnel(peerConfig, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case esp := <-relay.outbound:
+		cleartext, err := peer.open(esp)
+		if err != nil || !net.IP(cleartext[12:16]).Equal(config.InnerLocalIPv4) {
+			t.Fatalf("forwarded %x, %v; want only the assigned source", cleartext, err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no outbound ESP")
+	}
+
+	// Registered call audio goes to the recorder, not to the host.
+	received := make(chan string, 1)
+	release, ok := handle.registerIncomingRTP(&net.UDPAddr{IP: config.InnerLocalIPv4, Port: 40000}, func(_ *net.UDPAddr, payload []byte) bool {
+		received <- string(payload)
+		return true
+	})
+	if !ok {
+		t.Fatal("RTP receiver was not registered")
+	}
+	defer release()
+	packet := udpPacket(pcscf, config.InnerLocalIPv4, 30000, 40000, []byte("rtp"))
+	binary.BigEndian.PutUint16(packet[10:12], ^uint16(checksumSum(0, packet[:20])))
+	esp, err := peer.seal(packet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay.inbound <- esp
+	select {
+	case payload := <-received:
+		if payload != "rtp" {
+			t.Fatalf("payload %q", payload)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("RTP was not delivered")
+	}
+}
+
+type tooBigRelay struct{ channelRelay }
+
+func (relay *tooBigRelay) SendESP(ctx context.Context, packet []byte) error {
+	if len(packet) > 1000 {
+		return &net.OpError{Op: "write", Err: os.NewSyscallError("sendto", syscall.EMSGSIZE)}
+	}
+	return relay.channelRelay.SendESP(ctx, packet)
+}
+
+func TestDarwinUserspaceTunnelSurvivesOversizedPacket(t *testing.T) {
+	host := &fakeUTUNHost{}
+	withFakeHost(t, host)
+	relay := &tooBigRelay{channelRelay{outbound: make(chan []byte, 4), inbound: make(chan []byte, 4)}}
+	config := darwinTestConfig(relay)
+	handle, err := darwinUserspaceInstaller{}.Install(context.Background(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handle.Close(context.Background())
+	for _, size := range []int{1100, 10} {
+		packet := udpPacket(config.InnerLocalIPv4, config.PCSCF[0], 5060, 5060, make([]byte, size))
+		if _, err := host.kernel.Write(append([]byte{0, 0, 0, 2}, packet...)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case <-relay.outbound:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the tunnel stopped after an oversized packet")
+	}
+}
+
+func TestTunnelMTU(t *testing.T) {
+	v4, v6 := net.IPv4(10, 0, 0, 1), net.ParseIP("2001:db8::1")
+	for _, test := range []struct {
+		config ChildSAConfig
+		want   int
+	}{
+		{ChildSAConfig{InnerLocalIPv4: v4}, 1380},
+		{ChildSAConfig{InnerLocalIPv4: v4, MTUCompatibility: true}, 1160},
+		{ChildSAConfig{InnerLocalIPv4: v4, InnerLocalIPv6: v6, MTUCompatibility: true}, 1280},
+	} {
+		if got := tunnelMTU(test.config); got != test.want {
+			t.Fatalf("tunnelMTU(%+v) = %d, want %d", test.config, got, test.want)
 		}
 	}
 }

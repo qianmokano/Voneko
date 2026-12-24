@@ -28,7 +28,7 @@ func TestHardwareHelperOperations(t *testing.T) {
 	if err := client.ConfigureIPv4(ctx, name, "10.200.0.2", "10.200.0.2", 1380); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.ConfigureIPv6(ctx, name, "fd00:200::2", 64); err != nil {
+	if err := client.ConfigureIPv6(ctx, name, "fd00:200::2", 64, 1280); err != nil {
 		t.Fatal(err)
 	}
 	for _, family := range []string{FamilyInet, FamilyInet6} {

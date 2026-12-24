@@ -82,9 +82,10 @@ func (client *Client) ConfigureIPv4(ctx context.Context, iface, address, peer st
 	return err
 }
 
-// ConfigureIPv6 assigns an IPv6 address and prefix length to a utun.
-func (client *Client) ConfigureIPv6(ctx context.Context, iface, address string, prefix int) error {
-	_, _, err := client.call(ctx, Request{Op: OpConfigureIPv6, Interface: iface, Address: address, Prefix: prefix})
+// ConfigureIPv6 assigns an IPv6 address, prefix length and MTU to a utun. A
+// zero mtu keeps the current one.
+func (client *Client) ConfigureIPv6(ctx context.Context, iface, address string, prefix, mtu int) error {
+	_, _, err := client.call(ctx, Request{Op: OpConfigureIPv6, Interface: iface, Address: address, Prefix: prefix, MTU: mtu})
 	return err
 }
 

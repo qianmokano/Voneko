@@ -87,6 +87,16 @@ format (`vocat-plugin.json`, `VOCAT_PLUGIN_*`), the `X-vocat-Signature` webhook
 header, the `vocat_*` metrics, and the identifiers sent to carriers for VoWiFi
 and E911.
 
+## Calls
+
+Voneko never places voice calls. For incoming calls each SIM has a policy: log
+only (the default), reject, or answer and record the caller for up to five
+minutes. Recording works over VoWiFi, and on Quectel firmware that can record
+the downlink to module storage; the upstream option of a Linux audio input
+(`arecord`) is not available on macOS. Transcription through Cloudflare Workers
+AI is off by default. These features come from upstream and are available
+through the API only; the app has no screens for them yet.
+
 ## Supported hardware
 
 Quectel EC20, EC25, EG25 and compatible EG600-class modules, and China Mobile
