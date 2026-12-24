@@ -57,6 +57,15 @@ cp "$stage/vocat-netd" "$contents/Helpers/vocat-netd"
 # raw catalog.)
 xcrun xcstringstool compile "$package/Sources/VoCat/Resources/Localizable.xcstrings" --output-directory "$contents/Resources"
 ls -d "$contents/Resources/"*.lproj >/dev/null
+# Compile the app icon: Assets.car holds the layered icon for macOS 26 and later,
+# AppIcon.icns the flat one for macOS 15.
+xcrun actool "$package/AppIcon.icon" --compile "$contents/Resources" --app-icon AppIcon \
+	--platform macosx --target-device mac --minimum-deployment-target 15.0 \
+	--output-partial-info-plist "$stage/icon.plist" \
+	--output-format human-readable-text --errors --warnings
+for f in Assets.car AppIcon.icns; do
+	test -e "$contents/Resources/$f" || { echo "actool did not produce $f" >&2; exit 1; }
+done
 cp "$repo/macos/launchd/bundle/com.vocat.agent.plist" "$contents/Library/LaunchAgents/"
 cp "$repo/macos/launchd/bundle/com.vocat.netd.plist" "$contents/Library/LaunchDaemons/"
 mkdir -p "$contents/Resources/Licenses"
@@ -83,6 +92,8 @@ cat >"$contents/Info.plist" <<PLIST
 	<key>CFBundleName</key><string>VoCat</string>
 	<key>CFBundleDisplayName</key><string>VoCat</string>
 	<key>CFBundleExecutable</key><string>VoCat</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIconName</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$version</string>
 	<key>CFBundleVersion</key><string>$build_number</string>
