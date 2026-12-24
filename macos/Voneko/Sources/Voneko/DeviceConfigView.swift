@@ -12,6 +12,7 @@ struct DeviceConfigView: View {
     @State private var original: DeviceConfigDocument?
     @State private var name = ""
     @State private var pin = ""
+    @State private var imei = ""
     @State private var saving = false
     @State private var error: String?
     @State private var notice: String?
@@ -29,7 +30,7 @@ struct DeviceConfigView: View {
                 }
                 if dirty || saving || error != nil || notice != nil {
                     Section {
-                        SaveBar(dirty: dirty, saving: saving, error: error, notice: notice, revert: revert) { Task { await save() } }
+                        SaveBar(dirty: dirty, saving: saving, error: error, notice: notice, revert: revert, canSave: imeiValid) { Task { await save() } }
                     }
                 }
                 Section {
@@ -45,6 +46,11 @@ struct DeviceConfigView: View {
                     Text(backendFooter(config["device_backend"]?.text)).foregroundStyle(.secondary)
                 }
                 if config["device_type"]?.text == "usb_sim_reader" {
+                    Section {
+                        TextField("IMEI", text: $imei, prompt: Text("可选")).monospaced()
+                    } footer: {
+                        Text("读卡器自己没有 IMEI。部分运营商的 VoWiFi 需要它，可以填写你自己的手机或模组的 IMEI（15 位数字）。").foregroundStyle(.secondary)
+                    }
                     Section {
                         SecureField("SIM PIN", text: $pin, prompt: Text(hasStoredPIN ? "已保存，留空则不修改" : "仅在 SIM 启用 PIN 时填写"))
                     } footer: {
@@ -76,11 +82,19 @@ struct DeviceConfigView: View {
     private var dirty: Bool {
         guard let original else { return false }
         return name.trimmingCharacters(in: .whitespaces) != (original["name"]?.text ?? "") || !pin.isEmpty
+            || trimmedIMEI != (original["modem_imei"]?.text ?? "")
+    }
+
+    private var trimmedIMEI: String { imei.trimmingCharacters(in: .whitespaces) }
+
+    private var imeiValid: Bool {
+        trimmedIMEI.isEmpty || (trimmedIMEI.count == 15 && trimmedIMEI.allSatisfy { $0.isASCII && $0.isNumber })
     }
 
     private func revert() {
         name = original?["name"]?.text ?? ""
         pin = ""
+        imei = original?["modem_imei"]?.text ?? ""
         error = nil
     }
 
@@ -90,6 +104,7 @@ struct DeviceConfigView: View {
             original = config
             name = config["name"]?.text ?? ""
             pin = ""
+            imei = config["modem_imei"]?.text ?? ""
             error = nil
         } catch {
             self.error = error.userMessage
@@ -103,11 +118,13 @@ struct DeviceConfigView: View {
         config["name"] = .string(name.trimmingCharacters(in: .whitespaces))
         // The mask (as read) keeps the stored PIN.
         if !pin.isEmpty { config["sim_pin"] = .string(pin) }
+        if config["modem_imei"] != nil || !trimmedIMEI.isEmpty { config["modem_imei"] = .string(trimmedIMEI) }
         do {
             let saved = try await model.client.saveDeviceConfig(id: device.id, config)
             original = saved
             name = saved["name"]?.text ?? name
             pin = ""
+            imei = saved["modem_imei"]?.text ?? ""
             error = nil
             notice = String(localized: "已保存")
             await model.refreshDevices()

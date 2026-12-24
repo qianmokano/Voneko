@@ -94,8 +94,8 @@ only (the default), reject, or answer and record the caller for up to five
 minutes. Recording works over VoWiFi, and on Quectel firmware that can record
 the downlink to module storage; the upstream option of a Linux audio input
 (`arecord`) is not available on macOS. Transcription through Cloudflare Workers
-AI is off by default. These features come from upstream and are available
-through the API only; the app has no screens for them yet.
+AI is off by default. Calls, recordings and these settings are on the app's
+Calls page; the policy is also in each device's SIM settings.
 
 ## Supported hardware
 

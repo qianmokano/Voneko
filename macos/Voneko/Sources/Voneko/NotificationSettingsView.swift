@@ -22,6 +22,7 @@ struct NotificationChannel: Identifiable, Hashable, Sendable {
         let key: String
         let label: LocalizedStringResource
         let kind: Kind
+        var hint: LocalizedStringResource?
         var id: String { key }
 
         static func == (lhs: Field, rhs: Field) -> Bool { lhs.key == rhs.key }
@@ -62,12 +63,17 @@ struct NotificationChannel: Identifiable, Hashable, Sendable {
             Field(key: "retry_max", label: "最大重试", kind: .integer),
             Field(key: "headers", label: "请求头（Name: value）", kind: .headers),
             Field(key: "text_template", label: "文本模板", kind: .multiline),
+            Field(
+                key: "payload_template", label: "JSON 请求体模板", kind: .multiline,
+                hint: "留空则使用默认格式。可用变量：{{event}}、{{title}}、{{message}}、{{number}}、{{content}}、{{time}}、{{device_label}} 等，例如 {\"text\": {{message}}}。"
+            ),
         ], testable: true),
         NotificationChannel(id: "bark", title: "Bark", systemImage: "app.badge.fill", color: .red, fields: [
             Field(key: "urls", label: "URL（每行一个）", kind: .list),
             Field(key: "group", label: "分组", kind: .text()),
             Field(key: "icon", label: "图标 URL", kind: .text()),
             Field(key: "level", label: "级别", kind: .text(prompt: "active / timeSensitive / passive")),
+            Field(key: "encryption_key", label: "加密密钥", kind: .secret, hint: "可选，16、24 或 32 个英文字符。需要在 Bark App 中设置相同的密钥，算法选 AES、CBC 和 pkcs7。"),
         ], testable: true),
         NotificationChannel(id: "meow", title: "MeoW", systemImage: "cat.fill", color: .orange, fields: [
             Field(key: "nickname", label: "昵称", kind: .text()),
@@ -88,6 +94,12 @@ struct NotificationChannel: Identifiable, Hashable, Sendable {
             Field(key: "signing_enabled", label: "签名校验", kind: .toggle),
             Field(key: "secret", label: "签名密钥", kind: .secret),
             Field(key: "payload_template", label: "消息模板", kind: .multiline),
+        ], testable: true),
+        NotificationChannel(id: "qqbot", title: "QQ 机器人", systemImage: "bubble.left.and.text.bubble.right.fill", color: .cyan, fields: [
+            Field(key: "app_id", label: "App ID", kind: .text()),
+            Field(key: "app_secret", label: "AppSecret", kind: .secret),
+            Field(key: "target_openid", label: "接收人 OpenID", kind: .text(prompt: String(localized: "绑定后自动填写"))),
+            Field(key: "proxy", label: "代理", kind: .text(prompt: "http://host:port")),
         ], testable: true),
     ]
 }
@@ -178,6 +190,10 @@ struct ChannelDraft: Equatable {
         }
     }
 
+    /// Asks the daemon to forget the channel's stored secrets. Without it, an
+    /// empty or masked secret means "unchanged".
+    static let clearSecretsKey = "clear_secrets"
+
     var dirty: Bool { composed() != original }
 
     private static func displayText(_ field: NotificationChannel.Field, _ value: JSONValue?) -> String {
@@ -218,6 +234,7 @@ struct ChannelDraft: Equatable {
                 break
             }
         }
+        if document[Self.clearSecretsKey] != .bool(true) { document[Self.clearSecretsKey] = nil }
         return document
     }
 
@@ -255,9 +272,24 @@ private struct ChannelEditor: View {
                     Toggle("启用 \(String(localized: channel.title))", isOn: boolBinding("enabled")).fontWeight(.medium)
                 }
             }
+            if channel.id == "qqbot" {
+                QQBotBindingSection(
+                    config: { draft.composed() },
+                    isBound: !(draft.original["target_openid"]?.text ?? "").isEmpty
+                ) {
+                    // The daemon stored the config together with the recipient.
+                    if let updated = try? await model.client.notificationSettings() { onSaved(updated) }
+                }
+            }
             Section("配置") {
                 ForEach(channel.fields) { field in
                     editor(for: field)
+                    if channel.id == "bark", field.key == "encryption_key", draft.isStoredSecret(field) {
+                        Toggle("移除已保存的密钥，改为不加密", isOn: boolBinding(ChannelDraft.clearSecretsKey))
+                    }
+                    if let hint = field.hint {
+                        Text(hint).font(.callout).foregroundStyle(.secondary)
+                    }
                 }
             }
             DeviceScopeSection(scope: deviceScope)
