@@ -118,10 +118,10 @@ Hardware tests talk to an attached EC20/EC25 and are opt-in:
 go test -p 1 -tags hardware ./internal/usbdev ./internal/qmiproxy -run Hardware -v
 ```
 
-The original React sources are kept read-only under
-[macos/reference/web-src](macos/reference/web-src) as the reference for the
-SwiftUI port (screens, API usage, types and the en/zh dictionary). They are not
-built.
+Upstream's React web UI stays unmodified under [web/](web) as the reference for
+the SwiftUI port (screens, API usage, types and the en/zh dictionary). It is not
+built or embedded; see [docs/upstream-baseline.md](docs/upstream-baseline.md)
+for how the fork keeps upstream files intact.
 
 ## Modifications from upstream
 
@@ -129,13 +129,17 @@ As required by section 11 of the [LICENSE](LICENSE), this fork identifies its
 material modifications to the Software:
 
 - Removed Linux distribution: install script, systemd/OpenWrt service files,
-  Docker images, Linux release workflows and all `*_linux.go` platform code.
-- Removed the embedded React web UI (sources retained under `macos/reference`).
+  Docker images and Linux release workflows. Upstream's `*_linux.go` files stay
+  in the tree but are not built, except a few whose helpers moved to shared
+  files.
+- The React web UI is no longer embedded or served (its sources remain under
+  `web/`).
 - Removed authentication: password login, sessions, CSRF, SSO, API tokens,
   login rate limiting, the IP access policy and self-signed HTTPS. Added
-  migration 31 that drops the credential tables.
-- Replaced the TCP listener with an owner-only Unix socket; added `vocat mcp`
-  and the `/mcp/readonly` endpoint.
+  a Voneko-numbered migration (kept apart from upstream's) that drops the
+  credential tables.
+- Replaced the TCP listener with an owner-only Unix socket; added `voneko mcp`,
+  the `/mcp/readonly` endpoint and the `/api/events` change stream.
 - Removed the GitHub self-updater and the interactive Linux service menu.
 - Renamed the project to Voneko, with its own icon, bundle identifiers
   (`com.thekanojyo.voneko.*`), command name, `VONEKO_*` variables and data

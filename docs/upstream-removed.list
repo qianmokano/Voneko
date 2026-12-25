@@ -1,0 +1,69 @@
+# Upstream paths Voneko deletes on purpose (see docs/upstream-baseline.md).
+# scripts/upstream-footprint.sh reads this file.
+#
+#   drop <glob>  An upstream change to it is resolved by keeping it deleted.
+#   port <glob>  The fork moved code out of it into a shared file; an upstream
+#                change must be ported by hand, so it is never auto-resolved.
+#
+# Globs use shell matching; * also matches "/".
+
+# Linux packaging, Docker, service files and upstream CI.
+drop .dockerignore
+drop Dockerfile
+drop docker-compose.yml
+drop docker-compose.sso-test.yml
+drop deploy/*
+drop scripts/*.sh
+drop scripts/auto-release.py
+drop scripts/test_auto_release.py
+drop scripts/vocat.openwrt.init
+drop .github/workflows/*
+drop docs/AUTO_RELEASE.md
+drop docs/README.*.md
+drop cmd/vocat/install_script_test.go
+drop cmd/vocat/install_script_behavior_test.go
+drop cmd/vocat/instance_lock_other.go
+
+# Interactive Linux service menu and the GitHub self-updater.
+drop cmd/vocat/menu.go
+drop cmd/vocat/menu_test.go
+drop internal/update/*
+
+# Authentication. The API is served only on an owner-only (0600) Unix socket,
+# so there is no login, session, CSRF, SSO, API token, rate limit, IP policy or
+# HTTPS layer; Voneko's fork migration 1 drops the credential tables.
+drop cmd/vocat/bootstrap_admin.go
+drop cmd/vocat/bootstrap_admin_test.go
+drop cmd/vocat/token.go
+drop cmd/vocat/token_test.go
+drop internal/auth/*
+drop internal/sso/*
+drop internal/httpsmode/*
+drop internal/server/access_control.go
+drop internal/server/bearer_*
+drop internal/server/cookie_*
+drop internal/server/https_settings.go
+drop internal/server/login_rate_limit.go
+drop internal/server/security_settings_test.go
+drop internal/server/sso_*
+drop internal/server/token_api.go
+drop internal/server/token_api_test.go
+drop internal/store/apitokens.go
+drop internal/store/apitokens_test.go
+drop internal/store/session_cookie_policy_test.go
+drop internal/store/sso.go
+drop internal/store/sso_test.go
+drop internal/store/sso_types.go
+drop internal/store/store_test.go
+
+# The web UI is kept as source but not embedded; these would join the Go build.
+drop web/embed.go
+drop web/embed_test.go
+drop web/e2e/fixture/main.go
+
+# Route and traffic-selector helpers moved to internal/vowifi/ike/userspace_routes.go.
+port internal/vowifi/ike/installer_linux.go
+port internal/vowifi/ike/installer_linux_test.go
+port internal/vowifi/ike/userspace_linux.go
+port internal/vowifi/ike/userspace_linux_test.go
+port internal/vowifi/ike/userspace_policy_linux_test.go
