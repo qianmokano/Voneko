@@ -1,9 +1,9 @@
 module vocat
 
-go 1.25.0
+go 1.26
 
 require (
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.17
 	github.com/google/gousb v1.1.3
 	github.com/iniwex5/quectel-qmi-go v0.6.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
