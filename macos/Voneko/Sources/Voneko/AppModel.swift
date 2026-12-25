@@ -48,12 +48,19 @@ final class AppModel {
     /// Opens the main window; set by a view that has openWindow.
     var openMainWindow: (() -> Void)?
 
+    /// Whether the main window shows the setup assistant.
+    private(set) var onboarding: OnboardingPhase
+    private let defaults: UserDefaults
+    private static let onboardedKey = "onboardingCompleted"
+
     private var sampleCounter = 0
     private var pollTask: Task<Void, Never>?
     static let historyLength = 60
 
-    init(client: VonekoClient = VonekoClient()) {
+    init(client: VonekoClient = VonekoClient(), defaults: UserDefaults = .standard) {
         self.client = client
+        self.defaults = defaults
+        onboarding = defaults.bool(forKey: Self.onboardedKey) ? .finished : .undecided
     }
 
     func start() {
@@ -78,7 +85,30 @@ final class AppModel {
         } catch {
             record(error)
         }
+        decideOnboarding()
     }
+
+    /// Once per launch, when the daemon first answered or turned out not to.
+    private func decideOnboarding() {
+        guard onboarding == .undecided,
+              let needed = OnboardingPhase.isNeeded(connection: connection, hasDevices: !devices.isEmpty) else { return }
+        if needed {
+            onboarding = .active
+        } else {
+            // Set up before the assistant existed; that version asked for
+            // notifications at launch.
+            finishOnboarding()
+            Task { await SMSNotifier.shared.requestPermission() }
+        }
+    }
+
+    /// The assistant was completed or skipped; it doesn't come back by itself.
+    func finishOnboarding() {
+        onboarding = .finished
+        defaults.set(true, forKey: Self.onboardedKey)
+    }
+
+    func restartOnboarding() { onboarding = .active }
 
     func refreshHost() async {
         do {

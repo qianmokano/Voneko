@@ -49,6 +49,19 @@ enum SidebarRoute: Hashable {
     case plugin(pluginID: String, contributionID: String)
 }
 
+/// The main window: the setup assistant until it is done, then the app.
+struct MainWindowView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        switch model.onboarding {
+        case .undecided: ProgressView("正在连接 Voneko 服务…").frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .active: OnboardingView()
+        case .finished: RootView()
+        }
+    }
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
@@ -202,6 +215,16 @@ struct DaemonUnavailableView: View {
                     if services.needsApproval {
                         Button("打开系统设置") { services.openLoginItems() }
                     }
+                } else if services.inAppBundle && !legacyRunning {
+                    Button("重新启动服务") {
+                        Task {
+                            await services.restart(.agent)
+                            try? await Task.sleep(for: .seconds(2))
+                            await model.refreshDevices()
+                        }
+                    }
+                    .vonekoButton()
+                    .disabled(services.busy)
                 }
                 Button("重试") {
                     services.refresh()

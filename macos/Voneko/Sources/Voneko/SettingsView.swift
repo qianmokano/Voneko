@@ -201,6 +201,7 @@ struct GeneralSettingsView: View {
         @Bindable var logging = drafts.logging
         Form {
             AppLanguageSection()
+            Section { SMSNotificationRow() }
             Section {
                 if let binding = Binding($preferences.value) {
                     Picker("通知语言", selection: binding.language) {
