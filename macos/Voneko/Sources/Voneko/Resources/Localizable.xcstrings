@@ -762,6 +762,26 @@
         }
       }
     },
+    "Voneko 中已有这些设备。以后可以在“设备”页添加更多。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voneko already has these devices. You can add more later on the Devices page."
+          }
+        }
+      }
+    },
+    "Voneko 在后台与模组通信，关闭窗口后也能继续收短信。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voneko talks to the modem in the background, so messages keep arriving after you close the window."
+          }
+        }
+      }
+    },
     "Voneko 服务": {
       "localizations": {
         "en": {
@@ -853,7 +873,47 @@
         }
       }
     },
+    "• 不支持中国大陆的 SIM 卡，也不能向 +86 号码发送短信。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• SIM cards from mainland China aren't supported, and SMS can't be sent to +86 numbers."
+          }
+        }
+      }
+    },
+    "• 仅限许可协议允许的非商业用途。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Use is limited to the non-commercial purposes the license allows."
+          }
+        }
+      }
+    },
+    "• 只使用你本人拥有或已获授权的 SIM 卡和模组。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Use only SIM cards and modems that you own or are authorized to use."
+          }
+        }
+      }
+    },
     "›": {},
+    "上一步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
     "上次运行": {
       "localizations": {
         "en": {
@@ -1094,6 +1154,16 @@
         }
       }
     },
+    "以后再说": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Now"
+          }
+        }
+      }
+    },
     "以管理员权限创建隧道网卡和路由，VoWiFi 和蜂窝数据需要它。只接受 Voneko 服务的调用。": {
       "localizations": {
         "en": {
@@ -1180,6 +1250,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In use"
+          }
+        }
+      }
+    },
+    "使用前请了解": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before You Start"
           }
         }
       }
@@ -1404,6 +1484,16 @@
         }
       }
     },
+    "允许通知": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Notifications"
+          }
+        }
+      }
+    },
     "全部": {
       "localizations": {
         "en": {
@@ -1440,6 +1530,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turn Off"
+          }
+        }
+      }
+    },
+    "关闭窗口后，点按菜单栏中的猫头图标查看设备和未读短信。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After closing the window, click the cat in the menu bar to see your devices and unread messages."
           }
         }
       }
@@ -1934,6 +2034,16 @@
         }
       }
     },
+    "可以开始了": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to Go"
+          }
+        }
+      }
+    },
     "可远程控制 Bot 的用户": {
       "localizations": {
         "en": {
@@ -2024,6 +2134,16 @@
         }
       }
     },
+    "后台服务已就绪。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background services are ready."
+          }
+        }
+      }
+    },
     "后台服务生成的通知、Telegram 消息和错误提示使用此语言。": {
       "localizations": {
         "en": {
@@ -2104,6 +2224,16 @@
         }
       }
     },
+    "启用时，macOS 会请你在系统设置中允许网络助手。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS will ask you to allow the network helper in System Settings."
+          }
+        }
+      }
+    },
     "周期": {
       "localizations": {
         "en": {
@@ -2154,6 +2284,26 @@
         }
       }
     },
+    "在 Mac 上使用蜂窝模组和 SIM 卡。设置只需几步。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use cellular modems and SIM cards on your Mac. Setup takes just a few steps."
+          }
+        }
+      }
+    },
+    "在 Mac 上阅读和回复，也可以转发到 Telegram 等渠道。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read and reply on your Mac, or forward messages to Telegram and other channels."
+          }
+        }
+      }
+    },
     "在 QQ 中把这段绑定码私聊发给机器人：": {
       "localizations": {
         "en": {
@@ -2180,6 +2330,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Online"
+          }
+        }
+      }
+    },
+    "在菜单栏中随时查看": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always in the Menu Bar"
           }
         }
       }
@@ -2910,6 +3070,16 @@
         }
       }
     },
+    "开始使用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Started"
+          }
+        }
+      }
+    },
     "开始日期": {
       "localizations": {
         "en": {
@@ -3146,6 +3316,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Voneko"
+          }
+        }
+      }
+    },
+    "打开“应用程序”文件夹": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Applications Folder"
           }
         }
       }
@@ -3540,6 +3720,16 @@
         }
       }
     },
+    "插入 SIM 卡，然后用 USB 连接模组或读卡器。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert the SIM card, then connect the modem or card reader over USB."
+          }
+        }
+      }
+    },
     "插入模组后到“设备”页添加。": {
       "localizations": {
         "en": {
@@ -3700,6 +3890,26 @@
         }
       }
     },
+    "收到短信时在这台 Mac 上提醒。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alerts you on this Mac when a message arrives."
+          }
+        }
+      }
+    },
+    "收发短信": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send and Receive SMS"
+          }
+        }
+      }
+    },
     "数据已连接": {
       "localizations": {
         "en": {
@@ -3776,6 +3986,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New Message"
+          }
+        }
+      }
+    },
+    "新短信通知": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Message Notifications"
           }
         }
       }
@@ -3942,6 +4162,16 @@
         }
       }
     },
+    "旧版 VoCat 服务仍在运行，两者不能同时使用模组。请在 VoCat 的“设置 → 后台服务”中停用它并退出 VoCat，这里会自动继续。原有数据会自动复制过来。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The old VoCat service is still running, and the two can't share a modem. Turn it off in VoCat under Settings → Background Services and quit VoCat; setup then continues here. Your data will be copied over automatically."
+          }
+        }
+      }
+    },
     "时区": {
       "localizations": {
         "en": {
@@ -4042,6 +4272,16 @@
         }
       }
     },
+    "更多选项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More Options"
+          }
+        }
+      }
+    },
     "更换接收人": {
       "localizations": {
         "en": {
@@ -4108,6 +4348,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Serving cell"
+          }
+        }
+      }
+    },
+    "服务已启用，但没有响应。重新启动服务通常可以解决。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The service is enabled but isn't responding. Restarting it usually helps."
           }
         }
       }
@@ -4412,6 +4662,26 @@
         }
       }
     },
+    "查看信号、切换配置文件、共享蜂窝数据。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the signal, switch profiles and share cellular data."
+          }
+        }
+      }
+    },
+    "查看许可协议": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View License"
+          }
+        }
+      }
+    },
     "核验地址": {
       "localizations": {
         "en": {
@@ -4598,6 +4868,16 @@
         }
       }
     },
+    "欢迎使用 Voneko": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome to Voneko"
+          }
+        }
+      }
+    },
     "正在保存…": {
       "localizations": {
         "en": {
@@ -4624,6 +4904,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sending…"
+          }
+        }
+      }
+    },
+    "正在启动服务…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting the service…"
           }
         }
       }
@@ -4684,6 +4974,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disconnecting"
+          }
+        }
+      }
+    },
+    "正在查找模组。用 USB 连接后，它会自动出现在这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for modems. Yours will appear here once it's connected over USB."
+          }
+        }
+      }
+    },
+    "正在添加…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding…"
           }
         }
       }
@@ -4950,6 +5260,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No Automatic Tasks"
+          }
+        }
+      }
+    },
+    "没有蜂窝信号时，经 Wi-Fi 连接运营商。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reach your carrier over Wi-Fi when there is no cellular signal."
           }
         }
       }
@@ -5404,6 +5724,16 @@
         }
       }
     },
+    "稍后添加": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Later"
+          }
+        }
+      }
+    },
     "立即排队运行一次，不影响下次计划时间": {
       "localizations": {
         "en": {
@@ -5450,6 +5780,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Attempt %lld"
+          }
+        }
+      }
+    },
+    "第 %lld 步，共 %lld 步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "第 %1$lld 步，共 %2$lld 步"
           }
         }
       }
@@ -5530,6 +5876,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manages modems, sends and receives SMS, and runs VoWiFi. Starts when you log in and keeps running after you close the window."
+          }
+        }
+      }
+    },
+    "管理模组和 eSIM": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage Modems and eSIM"
           }
         }
       }
@@ -5830,6 +6186,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The network helper is waiting for your approval in System Settings."
+          }
+        }
+      }
+    },
+    "网络助手还没有启用。没有它也能添加设备，但 VoWiFi 和蜂窝数据无法使用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The network helper isn't enabled. You can add devices without it, but VoWiFi and cellular data won't work."
           }
         }
       }
@@ -6204,6 +6570,16 @@
         }
       }
     },
+    "设备已就绪": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Devices Are Ready"
+          }
+        }
+      }
+    },
     "设备已断开": {
       "localizations": {
         "en": {
@@ -6294,12 +6670,52 @@
         }
       }
     },
+    "设置助手…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup Assistant…"
+          }
+        }
+      }
+    },
+    "设置完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup Complete"
+          }
+        }
+      }
+    },
     "详情": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Details"
+          }
+        }
+      }
+    },
+    "请先把 Voneko 拖到“应用程序”文件夹，退出当前的 Voneko，再从那里打开。直接从磁盘映像运行时，后台服务无法保留。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag Voneko to the Applications folder, quit this copy, then open it from there. Background services don't last when Voneko runs from the disk image."
+          }
+        }
+      }
+    },
+    "请在“系统设置 → 通用 → 登录项与扩展”中允许 Voneko，然后回到这里。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Voneko in System Settings → General → Login Items & Extensions, then come back here."
           }
         }
       }
@@ -6370,6 +6786,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Follow System uses the setting in System Settings → General → Language & Region."
+          }
+        }
+      }
+    },
+    "跳过设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip Setup"
           }
         }
       }
@@ -6564,6 +6990,16 @@
         }
       }
     },
+    "还差一步：在“系统设置 → 通用 → 登录项与扩展”中允许 Voneko，然后回到这里。没有网络助手，VoWiFi 和蜂窝数据无法使用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One more step: allow Voneko in System Settings → General → Login Items & Extensions, then come back here. VoWiFi and cellular data won't work without the network helper."
+          }
+        }
+      }
+    },
     "还没有前置代理。": {
       "localizations": {
         "en": {
@@ -6600,6 +7036,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This Mac"
+          }
+        }
+      }
+    },
+    "这张 SIM 卡的服务受限。Voneko 不支持中国大陆的 SIM 卡。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service is restricted for this SIM card. Voneko doesn't support SIM cards from mainland China."
           }
         }
       }
@@ -6650,6 +7096,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connection type"
+          }
+        }
+      }
+    },
+    "连接模组后，在“设备”页添加它。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once you connect a modem, add it on the Devices page."
           }
         }
       }
@@ -6890,6 +7346,16 @@
         }
       }
     },
+    "重新启动服务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart Service"
+          }
+        }
+      }
+    },
     "重新扫描": {
       "localizations": {
         "en": {
@@ -7082,6 +7548,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Airplane mode"
+          }
+        }
+      }
+    },
+    "首次连接需要一点时间，可以先开始使用。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first connection takes a moment. You can start using Voneko meanwhile."
           }
         }
       }

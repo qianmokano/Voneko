@@ -9,13 +9,22 @@ struct VonekoApp: App {
 
     var body: some Scene {
         Window("Voneko", id: "main") {
-            RootView()
+            MainWindowView()
                 .environment(model)
                 .environment(services)
                 .frame(minWidth: 880, minHeight: 560)
                 .task { model.start() }
         }
         .defaultSize(width: 1120, height: 720)
+        .commands {
+            CommandGroup(before: .help) {
+                Button("设置助手…") {
+                    model.restartOnboarding()
+                    model.openMainWindow?()
+                }
+                .disabled(model.onboarding != .finished)
+            }
+        }
 
         Settings {
             SettingsView()
