@@ -600,21 +600,6 @@ func migrationStatements(version int) []string {
 			`ALTER TABLE sessions ADD COLUMN secure_cookies INTEGER NOT NULL DEFAULT 0 CHECK (secure_cookies IN (0, 1))`,
 		}
 	case 31:
-		// The macOS app has no login layer: the daemon is reachable only through
-		// a 0600 Unix socket owned by the console user. Remove every stored
-		// credential (password hash, sessions, API tokens, SSO bindings/flows).
-		return []string{
-			`DROP TRIGGER IF EXISTS sessions_sso_insert_guard`,
-			`DROP TRIGGER IF EXISTS sessions_sso_update_guard`,
-			`DROP TABLE IF EXISTS sessions`,
-			`DROP TABLE IF EXISTS sso_flows`,
-			`DROP TABLE IF EXISTS sso_bindings`,
-			`DROP TABLE IF EXISTS api_tokens`,
-			`DROP TABLE IF EXISTS admins`,
-		}
-	case 32:
-		// This and later migrations are upstream's, one number up: upstream has no
-		// counterpart to 31.
 		return []string{
 			`CREATE TABLE IF NOT EXISTS sms_pruned_modem_records (
 				hardware_key TEXT NOT NULL,
@@ -624,7 +609,7 @@ func migrationStatements(version int) []string {
 				PRIMARY KEY (hardware_key, modem_record_id, iccid, imsi)
 			) WITHOUT ROWID`,
 		}
-	case 33:
+	case 32:
 		return []string{
 			`CREATE TABLE IF NOT EXISTS incoming_call_policies (
 				iccid TEXT PRIMARY KEY,
@@ -645,8 +630,8 @@ func migrationStatements(version int) []string {
 				CHECK ((status = 'recorded') = (audio_format <> ''))
 			)`,
 		}
-	case 34:
-		// v33 (v32 upstream) required audio on every recorded row. Preserve the historical
+	case 33:
+		// v32 required audio on every recorded row. Preserve the historical
 		// outcome when the bytes expire, separately from the transcript.
 		return []string{
 			`CREATE TABLE IF NOT EXISTS voice_settings (
@@ -660,7 +645,7 @@ func migrationStatements(version int) []string {
 				after_call_id INTEGER NOT NULL DEFAULT 0
 			)`,
 			`INSERT OR IGNORE INTO voice_settings (id) VALUES (1)`,
-			`CREATE TABLE incoming_calls_v34 (
+			`CREATE TABLE incoming_calls_v33 (
 				id INTEGER PRIMARY KEY AUTOINCREMENT,
 				device_id TEXT NOT NULL,
 				iccid TEXT NOT NULL DEFAULT '',
@@ -677,12 +662,12 @@ func migrationStatements(version int) []string {
 				CHECK (audio IS NULL OR status='recorded'),
 				CHECK ((transcription_status='completed') = (length(trim(transcript))>0))
 			)`,
-			`INSERT INTO incoming_calls_v34 (id,device_id,iccid,caller,received_at,environment,action,status,audio,audio_format)
+			`INSERT INTO incoming_calls_v33 (id,device_id,iccid,caller,received_at,environment,action,status,audio,audio_format)
 			 SELECT id,device_id,iccid,caller,received_at,environment,action,status,audio,audio_format FROM incoming_calls`,
 			`UPDATE sqlite_sequence SET seq=max(seq,COALESCE((SELECT seq FROM sqlite_sequence WHERE name='incoming_calls'),0))
-			 WHERE name='incoming_calls_v34'`,
+			 WHERE name='incoming_calls_v33'`,
 			`DROP TABLE incoming_calls`,
-			`ALTER TABLE incoming_calls_v34 RENAME TO incoming_calls`,
+			`ALTER TABLE incoming_calls_v33 RENAME TO incoming_calls`,
 			`CREATE INDEX incoming_calls_expiry ON incoming_calls(received_at)`,
 			`CREATE INDEX incoming_calls_queue ON incoming_calls(id) WHERE transcription_status='pending'`,
 		}
