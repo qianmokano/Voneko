@@ -18,7 +18,17 @@ import (
 type Client struct {
 	mu      sync.Mutex
 	conn    *net.UnixConn
-	pending []byte
+	pending []byte // readLoop only
+
+	replies chan reply
+	done    chan struct{}
+	readErr error // set before done closes
+}
+
+// reply is one response line and the descriptor passed with it, if any.
+type reply struct {
+	line []byte
+	file *os.File
 }
 
 // ErrCallerRejected means the helper is running but refused this process:
@@ -49,7 +59,8 @@ func Dial(ctx context.Context, path string) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect to voneko-netd at %s: %w", path, err)
 	}
-	client := &Client{conn: conn.(*net.UnixConn)}
+	client := &Client{conn: conn.(*net.UnixConn), replies: make(chan reply, 1), done: make(chan struct{})}
+	go client.readLoop()
 	if response, _, err := client.call(ctx, Request{Op: OpPing}); err != nil {
 		_ = client.Close()
 		if response.Error == rejectedResponse {
@@ -62,6 +73,12 @@ func Dial(ctx context.Context, path string) (*Client, error) {
 
 // Close disconnects; the helper then removes this connection's routes.
 func (client *Client) Close() error { return client.conn.Close() }
+
+// Done is closed when the connection ends, by Close or because the helper
+// went away (an app update restarts it). The helper has then dropped, or is
+// dropping, every route and IPsec plan this connection configured, so the
+// owner must rebuild on a new connection.
+func (client *Client) Done() <-chan struct{} { return client.done }
 
 // OpenUTUN creates utun<unit> and returns its descriptor and name. Closing
 // the file destroys the interface.
@@ -123,16 +140,19 @@ func (client *Client) call(ctx context.Context, request Request) (Response, *os.
 	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
 		deadline = ctxDeadline
 	}
-	_ = client.conn.SetDeadline(deadline)
+	_ = client.conn.SetWriteDeadline(deadline)
 	payload, err := json.Marshal(request)
 	if err != nil {
 		return Response{}, nil, err
 	}
-	if _, err := client.conn.Write(append(payload, '\n')); err != nil {
-		return Response{}, nil, fmt.Errorf("netd %s: %w", request.Op, err)
-	}
-	line, file, err := client.readLine()
+	_, writeErr := client.conn.Write(append(payload, '\n'))
+	// Read even after a failed write: a helper that refuses this process says
+	// so and hangs up without waiting for a request.
+	line, file, err := client.receive(deadline)
 	if err != nil {
+		if writeErr != nil {
+			err = writeErr
+		}
 		return Response{}, nil, fmt.Errorf("netd %s: %w", request.Op, err)
 	}
 	var response Response
@@ -149,6 +169,53 @@ func (client *Client) call(ctx context.Context, request Request) (Response, *os.
 		return response, nil, fmt.Errorf("netd %s: %s", request.Op, response.Error)
 	}
 	return response, file, nil
+}
+
+// receive waits for the response to the request just written. After a timeout
+// the connection is closed: a late response would answer the wrong request.
+func (client *Client) receive(deadline time.Time) ([]byte, *os.File, error) {
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+	select {
+	case received := <-client.replies:
+		return received.line, received.file, nil
+	case <-client.done:
+		// The last response may have arrived together with the hangup.
+		select {
+		case received := <-client.replies:
+			return received.line, received.file, nil
+		default:
+			return nil, nil, client.readErr
+		}
+	case <-timer.C:
+		_ = client.conn.Close()
+		return nil, nil, os.ErrDeadlineExceeded
+	}
+}
+
+// readLoop reads for the connection's whole life, so a helper that goes away
+// between calls is noticed at once.
+func (client *Client) readLoop() {
+	defer close(client.done)
+	for {
+		line, file, err := client.readLine()
+		if err != nil {
+			client.readErr = err
+			return
+		}
+		select {
+		case client.replies <- reply{line, file}:
+		default:
+			// Calls are serialized, so a second waiting response was never
+			// asked for.
+			if file != nil {
+				_ = file.Close()
+			}
+			client.readErr = errors.New("unexpected response")
+			_ = client.conn.Close()
+			return
+		}
+	}
 }
 
 // readLine reads one response line, collecting any descriptor passed with it.

@@ -9,10 +9,14 @@ import (
 	"errors"
 	"net"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
 	"time"
+
+	"vocat/internal/netd"
 )
 
 type fakeUTUNHost struct {
@@ -65,6 +69,8 @@ func (host *fakeUTUNHost) ConfigureIPv6(_ context.Context, _, address string, _,
 func (host *fakeUTUNHost) AddScopedDefaultFamily(_ context.Context, _, family string) error {
 	return host.record("route " + family)
 }
+
+func (host *fakeUTUNHost) Done() <-chan struct{} { return nil }
 
 func (host *fakeUTUNHost) Close() error {
 	host.mu.Lock()
@@ -363,5 +369,94 @@ func TestTunnelMTU(t *testing.T) {
 		if got := tunnelMTU(test.config); got != test.want {
 			t.Fatalf("tunnelMTU(%+v) = %d, want %d", test.config, got, test.want)
 		}
+	}
+}
+
+// helperSystem backs a real netd.Server with a fakeUTUNHost's descriptors.
+type helperSystem struct {
+	netd.System
+	host fakeUTUNHost
+}
+
+func (system *helperSystem) OpenUTUN(unit int) (*os.File, string, error) {
+	return system.host.OpenUTUN(context.Background(), unit)
+}
+func (*helperSystem) ConfigureIPv4(string, string, string, int) error { return nil }
+func (*helperSystem) AddScopedDefault(string, string) error           { return nil }
+func (*helperSystem) RemoveScopedDefault(string, string) error        { return nil }
+
+func startHelper(t *testing.T, path string) (stop func()) {
+	t.Helper()
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	server := &netd.Server{System: &helperSystem{}, Authorize: func(*net.UnixConn) error { return nil }}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = server.Serve(ctx, listener)
+	}()
+	stop = func() { cancel(); <-done }
+	t.Cleanup(stop)
+	return stop
+}
+
+// An app update restarts vonekod and voneko-netd independently. vonekod may
+// connect to the old helper just before it exits, or start while none listens.
+func TestDarwinTunnelAcrossHelperRestart(t *testing.T) {
+	directory, err := os.MkdirTemp("/tmp", "netd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(directory) })
+	path := filepath.Join(directory, "netd.sock")
+	t.Setenv("VONEKO_NETD_SOCKET", path)
+	install := func() (ChildSAHandle, error) {
+		relay := &channelRelay{outbound: make(chan []byte, 1), inbound: make(chan []byte, 1)}
+		return darwinUserspaceInstaller{}.Install(context.Background(), darwinTestConfig(relay))
+	}
+
+	stop := startHelper(t, path)
+	handle, err := install()
+	if err != nil {
+		t.Fatal(err)
+	}
+	failures := handle.(DataplaneFailureNotifier).Failures()
+	select {
+	case err := <-failures:
+		t.Fatalf("failed while the helper is running: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	stop()
+	select {
+	case err := <-failures:
+		if err == nil || !strings.Contains(err.Error(), "voneko-netd disconnected") {
+			t.Fatalf("failure = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the tunnel did not fail when the helper stopped")
+	}
+	if err := handle.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := install(); err == nil {
+		t.Fatal("installed without a helper")
+	}
+
+	startHelper(t, path)
+	handle, err = install()
+	if err != nil {
+		t.Fatalf("install on the restarted helper: %v", err)
+	}
+	if err := handle.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-handle.(DataplaneFailureNotifier).Failures():
+		t.Fatalf("a plain Close reported a failure: %v", err)
+	default:
 	}
 }

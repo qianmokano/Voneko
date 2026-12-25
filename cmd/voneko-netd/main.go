@@ -20,8 +20,13 @@ import (
 	"strings"
 	"syscall"
 
+	"vocat/internal/binwatch"
 	"vocat/internal/netd"
 )
+
+// launchdLabel is the label of the LaunchDaemon that runs the helper
+// (macos/launchd/bundle/com.thekanojyo.voneko.netd.plist).
+const launchdLabel = "com.thekanojyo.voneko.netd"
 
 func main() {
 	if err := run(); err != nil {
@@ -73,6 +78,16 @@ func run() error {
 	defer os.Remove(*socketPath)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// Under launchd, exit when an update replaces this binary: KeepAlive starts
+	// the new version. Serve undoes every client's routes and IPsec plans before
+	// it returns, and vonekod rebuilds them once the new helper listens.
+	if binwatch.LaunchdService(launchdLabel) {
+		if executable, err := binwatch.Executable(); err != nil {
+			logger.Warn("not watching executable for updates", "error", err)
+		} else {
+			go binwatch.Watch(ctx, logger, executable, binwatch.Options{}, stop)
+		}
+	}
 	logger.Info("voneko-netd listening", "socket", *socketPath)
 	server := &netd.Server{
 		System:    netd.DarwinSystem{},
