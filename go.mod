@@ -1,6 +1,6 @@
 module vocat
 
-go 1.25.0
+go 1.26.0
 
 require (
 	github.com/coder/websocket v1.8.15
@@ -9,7 +9,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/warthog618/sms v0.3.0
 	go.bug.st/serial v1.6.4
-	golang.org/x/sys v0.47.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.43.0
 	golang.org/x/text v0.41.0
 	howett.net/plist v1.0.1
