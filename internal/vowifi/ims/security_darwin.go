@@ -15,6 +15,8 @@ import (
 type ipsecHelper interface {
 	InstallIPsec(ctx context.Context, plan netd.IPsecPlan) (string, error)
 	RemoveIPsec(ctx context.Context, id string) error
+	// Done is closed when the helper connection ends.
+	Done() <-chan struct{}
 	Close() error
 }
 
@@ -63,6 +65,12 @@ func (handle *darwinIPSecHandle) Close(ctx context.Context) error {
 		return nil
 	}
 	handle.closed = true
+	select {
+	case <-handle.helper.Done():
+		// The helper removes a connection's plans when it ends.
+		return handle.helper.Close()
+	default:
+	}
 	removeErr := handle.helper.RemoveIPsec(ctx, handle.id)
 	return errors.Join(removeErr, handle.helper.Close())
 }

@@ -5,12 +5,16 @@ package device
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"vocat/internal/modem"
+	"vocat/internal/netd"
+	"vocat/internal/tunbridge"
 )
 
 type fakeWDS struct {
@@ -203,5 +207,67 @@ func TestWriteCellularDNS(t *testing.T) {
 	}
 	if _, err := writeCellularDNS("../etc", nil); err == nil {
 		t.Fatal("accepted a path-like interface")
+	}
+}
+
+// idlePipe is a modem data channel, and a utun, without traffic.
+type idlePipe struct{ closed chan struct{} }
+
+func (pipe idlePipe) Read([]byte) (int, error)       { <-pipe.closed; return 0, os.ErrClosed }
+func (pipe idlePipe) Write(data []byte) (int, error) { return len(data), nil }
+func (pipe idlePipe) ReadPacket(data []byte) (int, error) {
+	return pipe.Read(data)
+}
+func (pipe idlePipe) WritePacket([]byte) error { return nil }
+func (pipe idlePipe) Close() error             { close(pipe.closed); return nil }
+
+func TestUTUNDataHostReportsHelperExit(t *testing.T) {
+	directory, err := os.MkdirTemp("/tmp", "netd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(directory) })
+	path := filepath.Join(directory, "netd.sock")
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stopHelper := context.WithCancel(context.Background())
+	defer stopHelper()
+	go func() {
+		_ = (&netd.Server{Authorize: func(*net.UnixConn) error { return nil }}).Serve(ctx, listener)
+	}()
+	open := func() (*utunDataHost, chan struct{}) {
+		helper, err := netd.Dial(ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		host := &utunDataHost{
+			helper: helper, name: "utun321", stop: make(chan struct{}),
+			bridge: tunbridge.Start(idlePipe{make(chan struct{})}, idlePipe{make(chan struct{})}),
+		}
+		failed := make(chan struct{}, 1)
+		go host.watch(func() { failed <- struct{}{} })
+		return host, failed
+	}
+
+	closed, closedFailed := open()
+	_ = closed.Close()
+	select {
+	case <-closedFailed:
+		t.Fatal("a plain Close reported a failure")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	host, failed := open()
+	defer host.Close()
+	stopHelper()
+	select {
+	case <-failed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("helper exit not reported")
+	}
+	if err := host.Ready(); err == nil || !strings.Contains(err.Error(), "voneko-netd disconnected") {
+		t.Fatalf("Ready = %v", err)
 	}
 }

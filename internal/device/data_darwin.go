@@ -641,19 +641,38 @@ func openUTUNDataHost(ctx context.Context, candidate modem.Candidate, settings q
 		return fail(err)
 	}
 	host.dnsPath = dnsPath
-	go func() {
-		select {
-		case <-host.bridge.Done():
-			if host.bridge.Err() != nil && onFailure != nil {
-				onFailure()
-			}
-		case <-host.stop:
-		}
-	}()
+	go host.watch(onFailure)
 	return host, nil
 }
 
+// watch reports a link that stops working on its own. When voneko-netd goes
+// away it takes the scoped route with it, although the utun stays up.
+func (host *utunDataHost) watch(onFailure func()) {
+	select {
+	case <-host.bridge.Done():
+		if host.bridge.Err() == nil {
+			return
+		}
+	case <-host.helper.Done():
+	case <-host.stop:
+		return
+	}
+	select {
+	case <-host.stop:
+		// Close ends the bridge and the helper connection too.
+	default:
+		if onFailure != nil {
+			onFailure()
+		}
+	}
+}
+
 func (host *utunDataHost) Ready() error {
+	select {
+	case <-host.helper.Done():
+		return errors.New("voneko-netd disconnected; the cellular route is gone")
+	default:
+	}
 	select {
 	case <-host.bridge.Done():
 		if err := host.bridge.Err(); err != nil {
