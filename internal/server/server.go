@@ -128,6 +128,7 @@ func New(options Options) (*Server, error) {
 	mux.HandleFunc("/readyz", server.handleReadiness)
 	mux.HandleFunc("/metrics", server.handleMetrics)
 	mux.HandleFunc("/api/health", server.handleHealth)
+	mux.HandleFunc("/api/events", server.handleEvents) // Voneko: events_api.go
 	mux.HandleFunc("/mcp", server.handleMCP)
 	mux.HandleFunc("/mcp/readonly", server.handleMCPReadOnly)
 	mux.HandleFunc("/api", server.handleAPI)

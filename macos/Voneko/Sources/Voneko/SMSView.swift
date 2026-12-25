@@ -56,12 +56,6 @@ struct SMSView: View {
                 path = NavigationPath([contact])
             }
         }
-        .task {
-            while !Task.isCancelled {
-                await model.refreshSMSContacts()
-                try? await Task.sleep(for: .seconds(5))
-            }
-        }
     }
 
     private var filtered: [SMSContact] {
@@ -193,12 +187,8 @@ struct ThreadView: View {
         } message: {
             Text("只删除 Voneko 中保存的记录，无法恢复。")
         }
-        .task(id: contact.id) {
-            while !Task.isCancelled {
-                await load()
-                try? await Task.sleep(for: .seconds(5))
-            }
-        }
+        // The app model bumps smsRevision whenever the daemon reports an SMS change.
+        .task(id: "\(contact.id)#\(model.smsRevision)") { await load() }
     }
 
     private var subtitle: String {
