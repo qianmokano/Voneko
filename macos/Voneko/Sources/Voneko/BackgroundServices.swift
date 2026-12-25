@@ -35,6 +35,10 @@ final class BackgroundServices {
     /// SwiftPM build talks to a daemon started by hand.
     var inAppBundle: Bool { Bundle.main.bundleURL.pathExtension == "app" }
 
+    /// Running from the disk image, or from the read-only copy macOS makes of a
+    /// quarantined app: services registered there vanish with it.
+    let onReadOnlyVolume = (try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true
+
     init() { refresh() }
 
     func status(_ kind: Kind) -> SMAppService.Status { statuses[kind] ?? .notFound }
@@ -76,6 +80,12 @@ final class BackgroundServices {
             self.error = String(localized: "无法停用\(String(localized: kind.titleResource))：\(error.localizedDescription)")
         }
         refresh()
+    }
+
+    /// For a service that is enabled but doesn't answer.
+    func restart(_ kind: Kind) async {
+        await unregister(kind)
+        if error == nil { register(kind) }
     }
 
     func openLoginItems() {

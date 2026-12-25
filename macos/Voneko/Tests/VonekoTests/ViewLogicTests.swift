@@ -112,3 +112,86 @@ private func decode<T: Decodable>(_ json: String) throws -> T {
         #expect((detector?.features(in: scaled).first as? CIQRCodeFeature)?.messageString == link)
     }
 }
+
+@MainActor
+@Suite struct OnboardingTests {
+    private func setup(_ change: (inout ServiceSetup.Input) -> Void) -> ServiceSetup {
+        var input = ServiceSetup.Input()
+        change(&input)
+        return ServiceSetup(input)
+    }
+
+    @Test func shownOnlyWithoutDevices() {
+        #expect(OnboardingPhase.isNeeded(connection: .connecting, hasDevices: false) == nil)
+        #expect(OnboardingPhase.isNeeded(connection: .online, hasDevices: true) == false)
+        #expect(OnboardingPhase.isNeeded(connection: .online, hasDevices: false) == true)
+        #expect(OnboardingPhase.isNeeded(connection: .daemonStopped, hasDevices: false) == true)
+        #expect(OnboardingPhase.isNeeded(connection: .failed("x"), hasDevices: false) == true)
+    }
+
+    @Test func finishingIsRemembered() async throws {
+        let name = "voneko-onboarding-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let client = VonekoClient(socketPath: "/tmp/\(UUID().uuidString).sock")
+
+        let first = AppModel(client: client, defaults: defaults)
+        #expect(first.onboarding == .undecided)
+        await first.refreshDevices()
+        #expect(first.onboarding == .active)
+        first.finishOnboarding()
+
+        let second = AppModel(client: client, defaults: defaults)
+        #expect(second.onboarding == .finished)
+        await second.refreshDevices()
+        #expect(second.onboarding == .finished)
+        second.restartOnboarding()
+        #expect(second.onboarding == .active)
+    }
+
+    @Test func servicesFromInstallToReady() {
+        #expect(setup { _ in } == .notEnabled)
+        #expect(setup { $0.agent = .requiresApproval } == .agentNeedsApproval)
+        #expect(setup { $0.agent = .enabled } == .starting)
+        #expect(setup { $0.agent = .enabled; $0.waitedLong = true } == .unreachable)
+        #expect(setup { $0.agent = .enabled; $0.online = true } == .helperMissing)
+        #expect(setup { $0.agent = .enabled; $0.helper = .requiresApproval; $0.online = true } == .helperNeedsApproval)
+        #expect(setup { $0.agent = .enabled; $0.helper = .enabled; $0.online = true } == .ready)
+    }
+
+    @Test func blockersComeBeforeEnabling() {
+        // Nothing may be registered from the disk image.
+        #expect(setup { $0.onReadOnlyVolume = true; $0.legacyRunning = true } == .needsInstall)
+        #expect(setup { $0.onReadOnlyVolume = true; $0.online = true } == .needsInstall)
+        // Restarting the new daemon doesn't help while the old one runs.
+        #expect(setup { $0.legacyRunning = true; $0.agent = .enabled; $0.waitedLong = true } == .legacyRunning)
+    }
+
+    @Test func developmentBuildNeedsOnlyTheDaemon() {
+        #expect(setup { $0.inAppBundle = false } == .developer)
+        #expect(setup { $0.inAppBundle = false; $0.online = true } == .ready)
+    }
+
+    @Test func helperIsOptionalToContinue() {
+        #expect(ServiceSetup.helperNeedsApproval.canContinue && ServiceSetup.helperMissing.canContinue)
+        #expect(!ServiceSetup.starting.canContinue && !ServiceSetup.legacyRunning.canContinue)
+    }
+
+    @Test func scanSelectsTheOnlyNewModem() throws {
+        let known: DiscoveredDevice = try decode(#"{"discoveryKey":"a","configured":true}"#)
+        let new: DiscoveredDevice = try decode(#"{"discoveryKey":"usb-1","deviceType":"ml307"}"#)
+        let pending: DiscoveredDevice = try decode(#"{"discoveryKey":"usb-2","discoveryIssue":"at_probe_pending"}"#)
+        let scan = DeviceScan()
+        scan.show([known])
+        #expect(scan.selected == nil && scan.worthRescanning && scan.knownCount == 1)
+        scan.show([known, pending])
+        #expect(scan.selected?.id == "usb-2" && !scan.canSave && scan.worthRescanning)
+        scan.show([known, new])
+        #expect(scan.selected?.id == "usb-1" && scan.canSave && !scan.worthRescanning)
+        #expect(scan.deviceType == "ml307" && scan.deviceID == "usb-1")
+        // Edits survive a rescan.
+        scan.name = "Mine"
+        scan.show([known, new, pending])
+        #expect(scan.selected?.id == "usb-1" && scan.name == "Mine")
+    }
+}
