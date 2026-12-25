@@ -314,15 +314,15 @@ func TestVoiceDeletionUsesSettingAtTranscriptionCompletion(t *testing.T) {
 	}
 }
 
-func TestVoiceMigrationFrom33PreservesRecordingAndSequence(t *testing.T) {
+func TestVoiceMigrationFrom32PreservesRecordingAndSequence(t *testing.T) {
 	ctx := t.Context()
-	path := filepath.Join(t.TempDir(), "voice33.db")
+	path := filepath.Join(t.TempDir(), "voice32.db")
 	raw, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer raw.Close()
-	for v := 1; v <= 33; v++ {
+	for v := 1; v <= 32; v++ {
 		for _, statement := range migrationStatements(v) {
 			if _, err := raw.ExecContext(ctx, statement); err != nil {
 				t.Fatalf("baseline migration %d: %v", v, err)
@@ -338,7 +338,7 @@ func TestVoiceMigrationFrom33PreservesRecordingAndSequence(t *testing.T) {
 		"INSERT INTO incoming_calls (id,device_id,received_at,environment,action,status) VALUES (49,'modem',123457,'vowifi','ignore','received')",
 		"DELETE FROM incoming_calls WHERE id=49",
 		"INSERT INTO incoming_call_policies VALUES ('8901234567890123456','record')",
-		"PRAGMA user_version=33",
+		"PRAGMA user_version=32",
 	} {
 		if _, err := raw.ExecContext(ctx, statement); err != nil {
 			t.Fatal(err)
