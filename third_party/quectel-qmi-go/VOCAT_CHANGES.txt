@@ -3,6 +3,8 @@
 Vendored from github.com/iniwex5/quectel-qmi-go v0.6.0 (MIT, see LICENSE).
 
 - Removed `cmd/` (example tools, unused by VoCat).
+- Removed `pkg/manager`, `pkg/netcfg` and `pkg/device`: VoCat imports only
+  `pkg/qmi`, and they pulled netlink, logrus and zap into the module graph.
 - Added `pkg/qmi/transport_external.go`: `RegisterTransportOpener` lets the
   caller supply a QMUX transport for device paths with a given prefix.
 - `pkg/qmi/transport.go`: `openRawTransport` consults registered openers first.
