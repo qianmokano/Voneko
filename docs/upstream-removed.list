@@ -18,6 +18,7 @@ drop scripts/auto-release.py
 drop scripts/test_auto_release.py
 drop scripts/vocat.openwrt.init
 drop .github/workflows/*
+drop .github/dependabot.yml
 drop docs/AUTO_RELEASE.md
 drop docs/README.*.md
 drop cmd/vocat/install_script_test.go
