@@ -193,3 +193,65 @@ private func decode<T: Decodable>(_ json: String) throws -> T {
         #expect(scan.selected?.id == "usb-1" && scan.name == "Mine")
     }
 }
+
+@Suite struct UpdaterTests {
+    @Test func onlyReleaseBundlesCheckForUpdates() {
+        let info = ["SUFeedURL": "https://example.com/appcast.xml", "SUPublicEDKey": "key"]
+        #expect(Updater.isConfigured(isApp: true, info: info))
+        #expect(!Updater.isConfigured(isApp: false, info: info))
+        #expect(!Updater.isConfigured(isApp: true, info: [:]))
+        #expect(!Updater.isConfigured(isApp: true, info: ["SUFeedURL": "https://example.com/appcast.xml"]))
+    }
+
+    @MainActor @Test func developmentBuildIsUnavailable() {
+        let updater = Updater()
+        #expect(!updater.available)
+        #expect(!updater.canCheck)
+    }
+}
+
+@MainActor
+@Suite struct FinishingUpdateTests {
+    private func withDefaults(_ body: @MainActor (UserDefaults) async throws -> Void) async throws {
+        let name = "voneko-update-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        try await body(defaults)
+    }
+
+    private func model(_ defaults: UserDefaults, build: String?) -> AppModel {
+        AppModel(client: VonekoClient(socketPath: "/tmp/\(UUID().uuidString).sock"), defaults: defaults, build: build)
+    }
+
+    @Test func onlyTheFirstLaunchOfANewBuild() async throws {
+        try await withDefaults { defaults in
+            let fresh = model(defaults, build: "1")
+            #expect(!fresh.finishingUpdate)
+            fresh.start()
+            #expect(!model(defaults, build: "1").finishingUpdate)
+            let updated = model(defaults, build: "2")
+            #expect(updated.finishingUpdate)
+            updated.start()
+            #expect(!model(defaults, build: "2").finishingUpdate)
+        }
+    }
+
+    @Test func updateFromAVersionThatRecordedNoBuild() async throws {
+        try await withDefaults { defaults in
+            defaults.set(true, forKey: "onboardingCompleted")
+            #expect(model(defaults, build: "2").finishingUpdate)
+            #expect(!model(defaults, build: nil).finishingUpdate)
+        }
+    }
+
+    @Test func outageDuringTheUpdateIsNoFault() async throws {
+        try await withDefaults { defaults in
+            defaults.set(true, forKey: "onboardingCompleted")
+            let updated = model(defaults, build: "2")
+            await updated.refreshDevices()
+            #expect(updated.connection == .daemonStopped)
+            #expect(updated.finishingUpdate)
+            #expect(updated.menuBarSymbol == nil)
+        }
+    }
+}

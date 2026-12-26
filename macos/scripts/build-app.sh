@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds Voneko.app: the SwiftUI app, the Go daemon (voneko) and privileged
-# helper (voneko-netd), libusb, the launchd plists SMAppService registers, and
-# the licence files. Everything is signed inside out.
+# helper (voneko-netd), libusb, Sparkle, the launchd plists SMAppService
+# registers, and the licence files. Everything is signed inside out.
 #
 #   macos/scripts/build-app.sh [debug|release]      → macos/Voneko/.build/Voneko.app
 #
@@ -10,7 +10,12 @@
 #                        Application" identity, else "Apple Development", else
 #                        ad-hoc ("-"). An ad-hoc helper refuses to start without
 #                        -allow-uid, so background services need a real identity.
-#   VONEKO_VERSION        version string (default 0.1.0-dev)
+#   VONEKO_VERSION        version string (default 0.1.0-dev). The app checks for
+#                        updates only when this is set, so that a release never
+#                        replaces a development build.
+#   VONEKO_FEED_URL       update feed (default: the latest GitHub release's
+#                        appcast.xml). For testing updates; may be
+#                        http://localhost:PORT/appcast.xml.
 #
 #   VONEKO_LIBUSB_BUILD_HOST  ssh host to compile libusb on (see build-libusb.sh)
 #
@@ -23,6 +28,10 @@ package=$repo/macos/Voneko
 version=${VONEKO_VERSION:-0.1.0-dev}
 # Oldest macOS the bundle runs on; keep in step with Voneko/Package.swift.
 min_macos=15.0
+feed_url=${VONEKO_FEED_URL:-https://github.com/qianmokano/Voneko/releases/latest/download/appcast.xml}
+# Checks the signatures release.sh makes. Installed apps accept only updates
+# signed with the matching private key, so don't replace it casually.
+sparkle_public_key=s/5eJtruH6VhKyFPET0aNzJJ4H6oznQIcKQHXKJZ+gA=
 build_number=$(git -C "$repo" rev-list --count HEAD 2>/dev/null || echo 1)
 
 identity=${VONEKO_SIGN_IDENTITY:-}
@@ -96,6 +105,25 @@ if [ -n "$libusb" ]; then
 	install_name_tool -change "$libusb" "@executable_path/../Frameworks/$name" "$contents/Helpers/voneko"
 fi
 
+# Sparkle, without the XPC services only sandboxed apps need.
+sparkle=$contents/Frameworks/Sparkle.framework
+ditto "$package/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$sparkle"
+rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
+
+update_keys=
+if [ -n "${VONEKO_VERSION:-}" ]; then
+	update_keys="	<key>SUFeedURL</key><string>$feed_url</string>
+	<key>SUPublicEDKey</key><string>$sparkle_public_key</string>
+	<key>SUEnableAutomaticChecks</key><true/>
+	<key>SUVerifyUpdateBeforeExtraction</key><true/>
+	<key>SURequireSignedFeed</key><true/>
+	<key>SURequireFeedBundleIdentifier</key><true/>"
+	case $feed_url in http://localhost[:/]*)
+		update_keys="$update_keys
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>" ;;
+	esac
+fi
+
 cat >"$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -116,9 +144,11 @@ cat >"$contents/Info.plist" <<PLIST
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>Unofficial project based on VoCat, © 2026 Vocat Project Authors. Not affiliated with or endorsed by them. Licensed under the terms in Contents/Resources/Licenses.</string>
+$update_keys
 </dict>
 </plist>
 PLIST
+plutil -lint -s "$contents/Info.plist"
 
 # Everything in the bundle must run on min_macos.
 for binary in "$contents/MacOS/"* "$contents/Helpers/"* "$contents/Frameworks/"*.dylib; do
@@ -143,6 +173,9 @@ sign() { codesign --force --sign "$identity" $options $timestamp "$@"; }
 for dylib in "$contents/Frameworks/"*.dylib; do
 	[ -e "$dylib" ] && sign "$dylib"
 done
+sign "$sparkle/Versions/B/Autoupdate"
+sign "$sparkle/Versions/B/Updater.app"
+sign "$sparkle"
 sign --identifier com.thekanojyo.voneko.agent "$contents/Helpers/voneko"
 sign --identifier com.thekanojyo.voneko.netd "$contents/Helpers/voneko-netd"
 sign --identifier com.thekanojyo.voneko.app "$app"

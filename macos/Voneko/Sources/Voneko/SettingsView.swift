@@ -201,6 +201,7 @@ struct GeneralSettingsView: View {
         @Bindable var logging = drafts.logging
         Form {
             AppLanguageSection()
+            UpdateSection()
             Section { SMSNotificationRow() }
             Section {
                 if let binding = Binding($preferences.value) {

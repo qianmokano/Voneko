@@ -45,6 +45,12 @@ Download the DMG from the
 and drag Voneko to Applications. Releases are signed with Developer ID and
 notarized by Apple.
 
+Voneko checks for a new version once a day and asks before installing it. You
+can check by hand from the app menu, and change this under Settings → General.
+A check fetches one file from GitHub and sends no system profile. Installing an
+update restarts the background services, which briefly interrupts VoWiFi and
+cellular data. Version 0.2.0 has no updater: install the next version by hand.
+
 **Requirements:** a Mac with Apple silicon running macOS 15 or later, and a
 supported modem connected over USB.
 
@@ -156,6 +162,19 @@ the SwiftUI port (screens, API usage, types and the en/zh dictionary). It is not
 built or embedded; see [docs/upstream-baseline.md](docs/upstream-baseline.md)
 for how the fork keeps upstream files intact and merges upstream changes.
 
+### Releases
+
+`macos/scripts/release.sh` builds, notarizes and packages a release, and signs
+its `appcast.xml` for [Sparkle](https://sparkle-project.org). Then it prints the
+command that publishes both files. **Every release marked latest must include
+`appcast.xml`**: installed apps read
+`releases/latest/download/appcast.xml`, and their update checks fail without it.
+Don't edit the file, since that breaks its signature. Test builds belong in
+releases marked as pre-release, which `latest` skips.
+
+Only the holder of the private signing key can publish updates. It is in the
+login keychain (account `voneko`); keep a backup offline.
+
 ## Contributing
 
 Bug reports and pull requests are welcome. Please use the issue form, include
@@ -180,8 +199,8 @@ material modifications to the Software:
   credential tables.
 - Replaced the TCP listener with an owner-only Unix socket; added `voneko mcp`,
   the `/mcp/readonly` endpoint and the `/api/events` change stream.
-- Removed the GitHub self-updater, the interactive Linux service menu and
-  Dependabot configuration.
+- Replaced the GitHub self-updater with Sparkle in the app; removed the
+  interactive Linux service menu and Dependabot configuration.
 - Renamed the project to Voneko, with its own icon, bundle identifiers
   (`com.thekanojyo.voneko.*`), command name, `VONEKO_*` variables and data
   directory (`~/Library/Application Support/Voneko`).

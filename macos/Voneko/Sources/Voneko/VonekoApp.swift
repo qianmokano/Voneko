@@ -6,17 +6,22 @@ struct VonekoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
     @State private var services = BackgroundServices()
+    @State private var updater = Updater()
 
     var body: some Scene {
         Window("Voneko", id: "main") {
             MainWindowView()
                 .environment(model)
                 .environment(services)
+                .environment(updater)
                 .frame(minWidth: 880, minHeight: 560)
                 .task { model.start() }
         }
         .defaultSize(width: 1120, height: 720)
         .commands {
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesButton(updater: updater)
+            }
             CommandGroup(before: .help) {
                 Button("设置助手…") {
                     model.restartOnboarding()
@@ -30,7 +35,7 @@ struct VonekoApp: App {
             SettingsView()
                 .environment(model)
                 .environment(services)
-                .environment(services)
+                .environment(updater)
                 .task { model.start() }
         }
 
@@ -96,6 +101,7 @@ extension AppModel {
         case .online:
             devices.contains { $0.displayStatus == .bad } ? "exclamationmark.triangle" : nil
         case .connecting: nil
+        case .daemonStopped where finishingUpdate: nil
         case .daemonStopped, .failed: "antenna.radiowaves.left.and.right.slash"
         }
     }
