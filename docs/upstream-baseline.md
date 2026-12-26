@@ -32,6 +32,17 @@ touch as few upstream files as possible.
 
 ## Syncing upstream
 
+Upstream's release tags (`v0.2.0`, `v0.4.x`, …) reuse names Voneko releases
+under, so a plain `git fetch upstream` would put VoCat's commits behind
+Voneko's tag names in your clone. Fetch upstream without tags, once per clone,
+and drop any upstream tags already fetched. Voneko's come back from `origin`; push
+any unpublished Voneko tag before running this.
+
+```bash
+git config remote.upstream.tagOpt --no-tags
+git tag -l | xargs git tag -d && git fetch origin --tags
+```
+
 ```bash
 git fetch upstream
 git switch -c sync/upstream-YYYY-MM master
