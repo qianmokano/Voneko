@@ -4,11 +4,16 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"vocat/internal/device"
+	"vocat/internal/modem"
 	"vocat/internal/store"
 )
 
@@ -127,5 +132,108 @@ func TestEventStreamPushesOnlyChanges(t *testing.T) {
 	}
 	if event, ok := nextEvent(t, events, 2*time.Second); !ok || event.name != "sms" {
 		t.Fatalf("after marking read got %+v (ok=%v)", event, ok)
+	}
+}
+
+// /api/events sends a devices event only when the summaries change, so a field
+// that differs on every read (a timestamp stamped at read time, say) would push
+// an event every second and make the app reload constantly, with no error
+// anywhere. withoutVolatileFields lists the known ones. This reads the
+// summaries of an online and an offline device on both sides of a wall-clock
+// second and fails on any other field that changed while nothing happened, so
+// an upstream addition to the summary is caught here.
+func TestDeviceSummariesAreStableWhenNothingChanges(t *testing.T) {
+	ctx := context.Background()
+	database, err := store.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	for _, config := range []store.Device{
+		{ID: "online", Name: "EC25", DeviceType: store.DeviceTypePCIeEC20EC25, DeviceBackend: "qmi", VoWiFiEnabled: true},
+		{ID: "offline", Name: "ML307", DeviceType: store.DeviceTypePCIeEC20EC25},
+	} {
+		if err := database.UpsertDevice(ctx, config); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rsrp := -95
+	online := device.Device{
+		ID:         "online",
+		Discovered: true,
+		Candidate:  modem.Candidate{USBPath: "usb:1-1", QMIControl: "usb:1-1:if4"},
+		Snapshot: &device.Snapshot{
+			IMEI: "860000000000001", ICCID: "89860000000000000001", IMSI: "460000000000001",
+			Responsive: true, Model: "EC25", SIMReady: true, SIMStatus: "READY",
+			OperatorName: "Test", OperatorCode: "46000", AccessTech: "LTE", RSRP: &rsrp,
+			UpdatedAt: time.Now().Add(-time.Minute),
+		},
+	}
+	s, err := New(Options{Store: database, Devices: fakeDeviceController{entry: online}, MaxRequestBodyBytes: 4096})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	read := func() map[string]any {
+		raw, err := json.Marshal(withoutVolatileFields(s.deviceSummaries()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var byID map[string]any
+		var list []map[string]any
+		if err := json.Unmarshal(raw, &list); err != nil {
+			t.Fatal(err)
+		}
+		byID = make(map[string]any, len(list))
+		for _, summary := range list {
+			byID[fmt.Sprint(summary["id"])] = summary
+		}
+		return byID
+	}
+	before := read()
+	if len(before) != 2 {
+		t.Fatalf("summaries = %v, want online and offline", before)
+	}
+	if summary, _ := before["online"].(map[string]any); summary["modem"] == nil {
+		t.Fatalf("online device has no modem status, so the test reads too little: %v", summary)
+	}
+	second := time.Now().Unix()
+	for time.Now().Unix() == second {
+		time.Sleep(10 * time.Millisecond)
+	}
+	after := read()
+
+	var changed []string
+	collectChanges("", before, after, &changed)
+	if len(changed) > 0 {
+		sort.Strings(changed)
+		t.Fatalf("device summaries changed while nothing happened, so /api/events would push every second; "+
+			"drop these fields in withoutVolatileFields or stop them changing: %s", strings.Join(changed, ", "))
+	}
+}
+
+// collectChanges records the paths at which two decoded JSON values differ.
+func collectChanges(path string, before, after any, changed *[]string) {
+	beforeMap, beforeIsMap := before.(map[string]any)
+	afterMap, afterIsMap := after.(map[string]any)
+	if beforeIsMap && afterIsMap {
+		keys := map[string]bool{}
+		for key := range beforeMap {
+			keys[key] = true
+		}
+		for key := range afterMap {
+			keys[key] = true
+		}
+		for key := range keys {
+			next := key
+			if path != "" {
+				next = path + "." + key
+			}
+			collectChanges(next, beforeMap[key], afterMap[key], changed)
+		}
+		return
+	}
+	if !reflect.DeepEqual(before, after) {
+		*changed = append(*changed, path)
 	}
 }
