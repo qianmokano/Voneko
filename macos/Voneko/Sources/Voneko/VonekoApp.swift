@@ -61,7 +61,11 @@ private struct MenuBarLabel: View {
     var body: some View {
         icon
             .task {
-                model.openMainWindow = { openWindow(id: "main") }
+                model.openMainWindow = {
+                    AppDelegate.showInDock()
+                    openWindow(id: "main")
+                    NSApp.activate()
+                }
                 SMSNotifier.shared.onOpen = { [model] contact in
                     model.openMainWindow?()
                     model.openSMSContact = contact
@@ -79,12 +83,44 @@ private struct MenuBarLabel: View {
     }
 }
 
+/// Keeps the Dock icon only while a window is open; without one the app is
+/// just the menu bar item.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Launched as a bare SwiftPM executable there is no Info.plist, so ask
         // for a regular app (Dock icon, key window) explicitly.
-        NSApp.setActivationPolicy(.regular)
+        Self.showInDock()
         NSApp.activate()
+        // Any window counts: main, Settings and Sparkle's update windows.
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(windowBecameMain), name: NSWindow.didBecomeMainNotification, object: nil)
+        center.addObserver(self, selector: #selector(windowWillClose), name: NSWindow.willCloseNotification, object: nil)
+    }
+
+    /// Call before opening a window: a process that turns regular only once it
+    /// is active may not get its menu bar until the user switches apps.
+    static func showInDock() {
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+    }
+
+    /// Opened again from Finder or Spotlight; SwiftUI then shows the window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        Self.showInDock()
+        return true
+    }
+
+    @objc private func windowBecameMain(_ notification: Notification) {
+        Self.showInDock()
+    }
+
+    @objc private func windowWillClose(_ notification: Notification) {
+        // The closing window still counts as visible here, so look afterwards.
+        Task { @MainActor in
+            // Leaves out the menu bar panel, which cannot become main.
+            let hasWindow = NSApp.windows.contains { $0.isMiniaturized || ($0.isVisible && $0.canBecomeMain) }
+            if !hasWindow { NSApp.setActivationPolicy(.accessory) }
+        }
     }
 
     /// vonekod keeps forwarding SMS in the background; closing the window

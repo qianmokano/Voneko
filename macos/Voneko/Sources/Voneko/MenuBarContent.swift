@@ -3,7 +3,6 @@ import VonekoKit
 
 struct MenuBarContent: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -82,8 +81,7 @@ struct MenuBarContent: View {
 
     private func open(_ section: SidebarItem?) {
         if let section { model.openSection = section }
-        openWindow(id: "main")
-        NSApp.activate()
+        model.openMainWindow?()
     }
 
     private func deviceRow(_ device: Device) -> some View {
