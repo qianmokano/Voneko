@@ -181,6 +181,19 @@ struct DaemonUnavailableView: View {
     var detail: String?
 
     var body: some View {
+        if model.finishingUpdate, services.status(.agent) == .enabled {
+            ContentUnavailableView {
+                ProgressView()
+                Text("正在完成更新…")
+            } description: {
+                Text("后台服务正在切换到新版本，通常不到一分钟。")
+            }
+        } else {
+            unavailable
+        }
+    }
+
+    private var unavailable: some View {
         ContentUnavailableView {
             Label("Voneko 服务未运行", systemImage: "bolt.horizontal.circle")
         } description: {

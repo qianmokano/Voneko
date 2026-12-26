@@ -24,3 +24,8 @@ libusb 1.0 (user-space USB access on macOS)
   libusb is linked dynamically and is not modified by Voneko; it can be
   replaced with any compatible libusb-1.0 build.
   Full license text: LICENSES/libusb-LGPL-2.1.txt
+
+Sparkle 2 (app updates, https://sparkle-project.org)
+  License: MIT, with the external licenses listed in its license file
+  Distributed unmodified except that its XPC services are left out.
+  Full license text: LICENSES/Sparkle-MIT.txt

@@ -3,7 +3,7 @@
 > [!NOTE]
 > **历史文档，不再维护。** 这是 2026 年 11 月迁移开始前的计划，记录当时的决策和理由。
 > 之后的实现与它有出入：项目已改名为 Voneko（标识 `com.thekanojyo.voneko.*`、命令 `voneko`），
-> 用 SwiftPM 而不是 XcodeGen，没有使用 Sparkle，upstream 文件的处理方式也改了。
+> 用 SwiftPM 而不是 XcodeGen，Sparkle 在 0.2.0 之后才加入，upstream 文件的处理方式也改了。
 > 现状以 [README](../../README.md) 和 [upstream-baseline.md](../upstream-baseline.md) 为准。
 
 ## Context

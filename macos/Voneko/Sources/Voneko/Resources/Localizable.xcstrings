@@ -914,6 +914,16 @@
         }
       }
     },
+    "上次检查": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last checked"
+          }
+        }
+      }
+    },
     "上次运行": {
       "localizations": {
         "en": {
@@ -1090,6 +1100,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Install from File…"
+          }
+        }
+      }
+    },
+    "从未": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never"
           }
         }
       }
@@ -2144,6 +2164,16 @@
         }
       }
     },
+    "后台服务正在切换到新版本，通常不到一分钟。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The background services are switching to the new version. This usually takes less than a minute."
+          }
+        }
+      }
+    },
     "后台服务生成的通知、Telegram 消息和错误提示使用此语言。": {
       "localizations": {
         "en": {
@@ -2460,6 +2490,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Install Plugin"
+          }
+        }
+      }
+    },
+    "安装更新时后台服务会重新启动，VoWiFi 和蜂窝数据会短暂断开。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing an update restarts the background services, which briefly interrupts VoWiFi and cellular data."
           }
         }
       }
@@ -3136,6 +3176,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Current APN"
+          }
+        }
+      }
+    },
+    "当前版本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current version"
           }
         }
       }
@@ -4272,6 +4322,26 @@
         }
       }
     },
+    "更新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        }
+      }
+    },
+    "更新中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating"
+          }
+        }
+      }
+    },
     "更新地址": {
       "localizations": {
         "en": {
@@ -4672,6 +4742,16 @@
         }
       }
     },
+    "检查更新…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        }
+      }
+    },
     "检测": {
       "localizations": {
         "en": {
@@ -4914,6 +4994,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Installing…"
+          }
+        }
+      }
+    },
+    "正在完成更新…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finishing the update…"
           }
         }
       }
@@ -6220,6 +6310,16 @@
         }
       }
     },
+    "自动下载并安装": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download and install automatically"
+          }
+        }
+      }
+    },
     "自动任务": {
       "localizations": {
         "en": {
@@ -6246,6 +6346,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hang up after"
+          }
+        }
+      }
+    },
+    "自动检查更新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for updates automatically"
           }
         }
       }
@@ -7026,6 +7136,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Service is restricted for this SIM card. Voneko doesn't support SIM cards from mainland China."
+          }
+        }
+      }
+    },
+    "这是开发版本，不会检查更新。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a development build. It doesn't check for updates."
           }
         }
       }

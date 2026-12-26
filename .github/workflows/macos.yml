@@ -56,8 +56,9 @@ jobs:
       - name: Check bundle
         run: |
           app=macos/Voneko/.build/Voneko.app/Contents
-          for f in MacOS/Voneko Helpers/voneko Helpers/voneko-netd Library/LaunchAgents/com.thekanojyo.voneko.agent.plist Library/LaunchDaemons/com.thekanojyo.voneko.netd.plist Resources/Licenses/libusb-LGPL-2.1.txt Resources/en.lproj/Localizable.strings Resources/Assets.car Resources/AppIcon.icns; do
+          for f in MacOS/Voneko Helpers/voneko Helpers/voneko-netd Library/LaunchAgents/com.thekanojyo.voneko.agent.plist Library/LaunchDaemons/com.thekanojyo.voneko.netd.plist Resources/Licenses/libusb-LGPL-2.1.txt Resources/en.lproj/Localizable.strings Resources/Assets.car Resources/AppIcon.icns Frameworks/Sparkle.framework/Versions/B/Autoupdate Resources/Licenses/Sparkle-MIT.txt; do
             test -e "$app/$f" || { echo "missing $f"; exit 1; }
           done
           otool -L "$app/Helpers/voneko" | grep -q '@executable_path/../Frameworks/libusb'
+          otool -l "$app/MacOS/Voneko" | grep -q '@executable_path/../Frameworks'
           "$app/Helpers/voneko" version

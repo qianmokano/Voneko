@@ -13,7 +13,7 @@ struct MenuBarContent: View {
                 connectionChip
             }
             if model.devices.isEmpty {
-                Text(model.connection == .online ? "未发现设备" : "服务未连接")
+                Text(model.connection == .online ? "未发现设备" : model.finishingUpdate ? "正在完成更新…" : "服务未连接")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -117,6 +117,7 @@ struct MenuBarContent: View {
         switch model.connection {
         case .online: StatusChip(title: "已连接", status: .good)
         case .connecting: StatusChip(title: "连接中", status: .neutral)
+        case .daemonStopped where model.finishingUpdate: StatusChip(title: "更新中", status: .neutral)
         case .daemonStopped: StatusChip(title: "服务未运行", status: .bad)
         case .failed: StatusChip(title: "连接失败", status: .bad)
         }

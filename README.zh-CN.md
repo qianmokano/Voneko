@@ -24,6 +24,8 @@ Voneko 是一个原生 macOS 应用，用于管理移远 EC20/EC25 系列和中�
 
 从 [最新版本](https://github.com/qianmokano/Voneko/releases/latest) 下载 DMG，打开后把 Voneko 拖到“应用程序”。发布版本使用 Developer ID 签名并经过 Apple 公证。
 
+Voneko 每天检查一次新版本，安装前会先询问。你可以从应用菜单手动检查，也可以在“设置 → 通用”中更改。检查时只从 GitHub 读取一个文件，不发送系统信息。安装更新会重启后台服务，VoWiFi 和蜂窝数据会短暂断开。0.2.0 没有更新功能，下一个版本需要手动安装。
+
 **系统要求**：Apple 芯片的 Mac，macOS 15 或更高版本，以及一个通过 USB 连接的受支持模组。
 
 首次启动时，设置助手会开启后台服务：守护进程作为当前用户的 LaunchAgent 运行，另有一个特权网络助手负责蜂窝数据和 VoWiFi 所需的网络接口、路由和 DNS。macOS 会请你在“系统设置 → 通用 → 登录项与扩展”中允许网络助手；没有它，VoWiFi 和蜂窝数据无法使用。

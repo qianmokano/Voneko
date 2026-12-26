@@ -56,6 +56,15 @@ final class AppModel {
     private let defaults: UserDefaults
     private static let onboardedKey = "onboardingCompleted"
 
+    /// Set for a while after the app was updated. The daemon notices its new
+    /// binary, restarts and waits for the modem, which takes up to a minute;
+    /// being unreachable meanwhile is no fault.
+    private(set) var finishingUpdate: Bool
+    private var restartSeen = false
+    private let build: String?
+    private static let lastBuildKey = "lastLaunchedBuild"
+    static let updateGrace: Duration = .seconds(90)
+
     private var sampleCounter = 0
     private var pollTask: Task<Void, Never>?
     private var lastEventAt = ContinuousClock.now
@@ -64,14 +73,30 @@ final class AppModel {
     static let eventSilenceLimit: Duration = .seconds(60)
     static let historyLength = 60
 
-    init(client: VonekoClient = VonekoClient(), defaults: UserDefaults = .standard) {
+    init(
+        client: VonekoClient = VonekoClient(),
+        defaults: UserDefaults = .standard,
+        build: String? = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+    ) {
         self.client = client
         self.defaults = defaults
-        onboarding = defaults.bool(forKey: Self.onboardedKey) ? .finished : .undecided
+        self.build = build
+        // Versions that didn't record their build had finished onboarding.
+        let onboarded = defaults.bool(forKey: Self.onboardedKey)
+        let previous = defaults.string(forKey: Self.lastBuildKey)
+        finishingUpdate = build != nil && build != previous && (previous != nil || onboarded)
+        onboarding = onboarded ? .finished : .undecided
     }
 
     func start() {
         guard pollTask == nil else { return }
+        if let build { defaults.set(build, forKey: Self.lastBuildKey) }
+        if finishingUpdate {
+            Task { [weak self] in
+                try? await Task.sleep(for: Self.updateGrace)
+                self?.finishingUpdate = false
+            }
+        }
         pollTask = Task { [weak self] in
             await self?.refreshPlugins()
             while !Task.isCancelled {
@@ -137,6 +162,8 @@ final class AppModel {
         devices = response.devices
         deviceLimit = response.deviceLimit
         connection = .online
+        // The old daemon may still answer at first; it's over once a new one does.
+        if restartSeen { finishingUpdate = false }
         decideOnboarding()
         if system == nil { system = try? await client.systemInfo() }
     }
@@ -252,6 +279,7 @@ final class AppModel {
 
     private func record(_ error: Error) {
         if error is CancellationError { return }
+        if case VonekoError.daemonUnavailable = error { restartSeen = true }
         switch error {
         case VonekoError.daemonUnavailable:
             connection = .daemonStopped
