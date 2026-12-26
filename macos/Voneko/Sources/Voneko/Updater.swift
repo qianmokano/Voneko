@@ -12,6 +12,8 @@ final class Updater {
     /// Nil in development builds: build-app.sh writes the feed URL only when a
     /// version is given, so a release never replaces a build under test.
     @ObservationIgnored private let controller: SPUStandardUpdaterController?
+    /// Sparkle keeps only a weak reference.
+    @ObservationIgnored private let dockPresence = UpdateDockPresence()
     @ObservationIgnored private var observers: Set<AnyCancellable> = []
 
     private(set) var canCheck = false
@@ -24,7 +26,7 @@ final class Updater {
             controller = nil
             return
         }
-        let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: dockPresence)
         self.controller = controller
         // Sparkle changes these too, e.g. from the checkbox in its update
         // window, and always on the main thread.
@@ -60,6 +62,31 @@ final class Updater {
 
     nonisolated static func isConfigured(isApp: Bool, info: [String: Any]) -> Bool {
         isApp && info["SUFeedURL"] is String && info["SUPublicEDKey"] is String
+    }
+}
+
+/// Keeps Voneko in the Dock from the moment Sparkle shows an update until it is
+/// done with it. Without a Dock icon, Sparkle opens the alert for a scheduled
+/// check behind the other apps, where nobody would find it.
+private final class UpdateDockPresence: NSObject, SPUStandardUserDriverDelegate {
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    // Sparkle calls these on the main thread.
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        MainActor.assumeIsolated {
+            let wasInDock = NSApp.activationPolicy() == .regular
+            AppDelegate.showingUpdate = true
+            if !wasInDock { NSApp.requestUserAttention(.informationalRequest) }
+        }
+    }
+
+    /// "No update" and errors come as alerts, after the last window has closed.
+    func standardUserDriverWillShowModalAlert() {
+        MainActor.assumeIsolated { AppDelegate.showingUpdate = true }
+    }
+
+    func standardUserDriverWillFinishUpdateSession() {
+        MainActor.assumeIsolated { AppDelegate.showingUpdate = false }
     }
 }
 

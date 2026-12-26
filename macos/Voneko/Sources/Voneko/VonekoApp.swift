@@ -87,6 +87,14 @@ private struct MenuBarLabel: View {
 /// just the menu bar item.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Whether Sparkle is showing an update. It closes each of its windows
+    /// before it opens the next, so in between there is no window to go by.
+    static var showingUpdate = false {
+        didSet { if showingUpdate { showInDock() } else { leaveDockIfUnused() } }
+    }
+
+    private static var checkAfterUnhide = false
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Launched as a bare SwiftPM executable there is no Info.plist, so ask
         // for a regular app (Dock icon, key window) explicitly.
@@ -115,8 +123,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func windowWillClose(_ notification: Notification) {
-        // The closing window still counts as visible here, so look afterwards.
+        Self.leaveDockIfUnused()
+    }
+
+    func applicationDidUnhide(_ notification: Notification) {
+        if Self.checkAfterUnhide { Self.leaveDockIfUnused() }
+    }
+
+    private static func leaveDockIfUnused() {
+        // A closing window still counts as visible, so look afterwards.
         Task { @MainActor in
+            guard !showingUpdate else { return }
+            // No window of a hidden app counts as visible, open or not.
+            checkAfterUnhide = NSApp.isHidden
+            guard !checkAfterUnhide else { return }
             // Leaves out the menu bar panel, which cannot become main.
             let hasWindow = NSApp.windows.contains { $0.isMiniaturized || ($0.isVisible && $0.canBecomeMain) }
             if !hasWindow { NSApp.setActivationPolicy(.accessory) }

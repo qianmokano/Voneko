@@ -80,10 +80,8 @@ final class SMSNotifier: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse
     ) async {
         guard let contact = response.notification.request.content.userInfo["contact"] as? String else { return }
-        await MainActor.run {
-            NSApp.activate()
-            onOpen?(contact)
-        }
+        // onOpen activates the app, which has to be in the Dock before that.
+        await MainActor.run { onOpen?(contact) }
     }
 }
 
