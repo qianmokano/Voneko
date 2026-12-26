@@ -44,6 +44,8 @@ type utunHost interface {
 	ConfigureIPv4(ctx context.Context, iface, address, peer string, mtu int) error
 	ConfigureIPv6(ctx context.Context, iface, address string, prefix, mtu int) error
 	AddScopedDefaultFamily(ctx context.Context, iface, family string) error
+	// Done is closed when the helper connection ends.
+	Done() <-chan struct{}
 	Close() error
 }
 
@@ -153,9 +155,10 @@ func (darwinUserspaceInstaller) Install(ctx context.Context, config ChildSAConfi
 		_ = handle.Close(context.Background())
 		return nil, err
 	}
-	handle.wait.Add(2)
+	handle.wait.Add(3)
 	go handle.copyTUNToRelay()
 	go handle.copyRelayToTUN()
+	go handle.watchHost()
 	return handle, nil
 }
 
@@ -194,6 +197,20 @@ func (handle *darwinUserspaceHandle) logger() *slog.Logger {
 		return handle.config.Logger
 	}
 	return slog.Default()
+}
+
+// watchHost fails the tunnel when voneko-netd goes away. The utun outlives the
+// helper, but its scoped routes and the IPsec plans of the IMS session inside
+// the tunnel don't, so the session has to be rebuilt.
+func (handle *darwinUserspaceHandle) watchHost() {
+	defer handle.wait.Done()
+	select {
+	case <-handle.host.Done():
+		if handle.runContext.Err() == nil {
+			handle.fail(errors.New("ike: voneko-netd disconnected"))
+		}
+	case <-handle.runContext.Done():
+	}
 }
 
 func (handle *darwinUserspaceHandle) copyTUNToRelay() {

@@ -16,9 +16,10 @@ struct Sample: Identifiable, Equatable {
     let value: Double
 }
 
-/// App-wide state. Device polling runs for the life of the app so the menu
-/// bar stays current; host metrics are polled only while the overview is on
-/// screen (same cadences as the web UI: devices 5 s, host 2 s).
+/// App-wide state. Devices and SMS follow the daemon's /api/events stream for
+/// the life of the app so the menu bar stays current; while the stream is down
+/// they are polled every 5 s and the stream is retried. Host metrics are
+/// polled only while the overview is on screen (every 2 s).
 @MainActor
 @Observable
 final class AppModel {
@@ -32,6 +33,8 @@ final class AppModel {
     private(set) var rxHistory: [Sample] = []
     private(set) var txHistory: [Sample] = []
     private(set) var smsContacts: [SMSContact] = []
+    /// Bumped on every SMS change the daemon reports; open threads reload on it.
+    private(set) var smsRevision = 0
     /// Installed plugins; empty with `pluginsAvailable == false` when the
     /// daemon runs without its plugin manager (developer mode off).
     private(set) var plugins: [InstalledPlugin] = []
@@ -55,6 +58,10 @@ final class AppModel {
 
     private var sampleCounter = 0
     private var pollTask: Task<Void, Never>?
+    private var lastEventAt = ContinuousClock.now
+    /// The daemon sends at least a ping every 25 s; silence this long means the
+    /// stream is stuck and is dropped.
+    static let eventSilenceLimit: Duration = .seconds(60)
     static let historyLength = 60
 
     init(client: VonekoClient = VonekoClient(), defaults: UserDefaults = .standard) {
@@ -68,24 +75,79 @@ final class AppModel {
         pollTask = Task { [weak self] in
             await self?.refreshPlugins()
             while !Task.isCancelled {
+                // Returns when the stream ends or could not be opened. Poll once
+                // so the state (and connection status) stays current, then retry:
+                // quickly after a working stream dropped, every 5 s otherwise.
+                let streamed = await self?.followEvents() ?? false
                 await self?.refreshDevices()
                 await self?.refreshSMSContacts()
-                try? await Task.sleep(for: .seconds(5))
+                try? await Task.sleep(for: .seconds(streamed ? 1 : 5))
             }
         }
     }
 
+    /// Applies /api/events until it ends. Returns whether any event arrived.
+    private func followEvents() async -> Bool {
+        lastEventAt = .now
+        let reader = Task { @MainActor [weak self] () -> Bool in
+            guard let self else { return false }
+            var received = false
+            do {
+                for try await event in client.events("/events") {
+                    received = true
+                    lastEventAt = .now
+                    try await handle(event)
+                }
+            } catch {
+                if !received { record(error) }
+            }
+            return received
+        }
+        let watchdog = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard let self, !Task.isCancelled else { return }
+                if ContinuousClock.now - lastEventAt > Self.eventSilenceLimit {
+                    reader.cancel()
+                    return
+                }
+            }
+        }
+        defer { watchdog.cancel() }
+        return await withTaskCancellationHandler {
+            await reader.value
+        } onCancel: {
+            reader.cancel()
+        }
+    }
+
+    private func handle(_ event: ServerSentEvent) async throws {
+        switch event.event {
+        case "devices":
+            await apply(try event.decode(DevicesResponse.self))
+        case "sms":
+            await refreshSMSContacts()
+            smsRevision &+= 1
+        default:
+            break
+        }
+    }
+
+    private func apply(_ response: DevicesResponse) async {
+        devices = response.devices
+        deviceLimit = response.deviceLimit
+        connection = .online
+        decideOnboarding()
+        if system == nil { system = try? await client.systemInfo() }
+    }
+
     func refreshDevices() async {
         do {
-            let response = try await client.devices()
-            devices = response.devices
-            deviceLimit = response.deviceLimit
-            connection = .online
-            if system == nil { system = try? await client.systemInfo() }
+            await apply(try await client.devices())
         } catch {
             record(error)
+            decideOnboarding()
         }
-        decideOnboarding()
     }
 
     /// Once per launch, when the daemon first answered or turned out not to.

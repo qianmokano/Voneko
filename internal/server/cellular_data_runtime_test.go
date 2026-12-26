@@ -666,3 +666,25 @@ func TestCellularDataRuntimeDetectsProfileIdentityChange(t *testing.T) {
 		t.Fatalf("identity-change status = %+v", status)
 	}
 }
+
+// After an app update the daemon can come back before voneko-netd listens. The
+// first start must outlast that short gap: a failed initial start arms no
+// watchdog, so nothing would try again.
+func TestCellularDataRuntimeStartsOnceHelperIsBack(t *testing.T) {
+	var attempts int
+	setter := &runtimeNetworkSetter{apply: func(_ context.Context, request device.NetworkRequest) (device.NetworkResult, error) {
+		attempts++
+		if attempts == 1 {
+			return device.NetworkResult{}, errors.New("connect to voneko-netd: connection refused")
+		}
+		return device.NetworkResult{Enabled: request.Enabled}, nil
+	}}
+	runtime := newCellularDataRuntime(setter, regionTestLogger())
+	initial := runtime.request("device", "physical", device.NetworkRequest{Enabled: true, Backend: "qmi"})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	status, err := runtime.wait(ctx, "device", initial.Revision)
+	if err != nil || !status.Connected || status.Phase != "connected" {
+		t.Fatalf("status = %+v, err = %v", status, err)
+	}
+}

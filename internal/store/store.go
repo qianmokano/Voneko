@@ -14,7 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 34
+const schemaVersion = 33
 
 var ErrNotFound = errors.New("store: not found")
 
@@ -61,7 +61,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 			return closeOnError(fmt.Errorf("%s: %w", pragma, err))
 		}
 	}
-	if err := migrate(ctx, db); err != nil {
+	if err := migrateAll(ctx, db); err != nil {
 		return closeOnError(err)
 	}
 	if isFilesystemPath(path) {
@@ -131,9 +131,9 @@ func migrate(ctx context.Context, db *sql.DB) error {
 				if duplicateAdditiveColumn && strings.Contains(strings.ToLower(err.Error()), "duplicate column name") {
 					continue
 				}
-				// Migrations 29/30 alter the credential tables that migration 31
-				// drops. A database whose user_version was rolled back after 31
-				// no longer has them; 31 re-runs and removes whatever was recreated.
+				// Migrations 29/30 alter the credential tables that Voneko's own
+				// migration 1 drops (fork_migrations.go). A database whose
+				// user_version was rolled back after that no longer has them.
 				if (nextVersion == 29 || nextVersion == 30) &&
 					strings.Contains(strings.ToLower(err.Error()), "no such table") {
 					continue
