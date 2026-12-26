@@ -3,20 +3,56 @@
 <img src="docs/macos/design/icon.png" width="128" alt="Voneko app icon">
 
 A native macOS app for Quectel EC20/EC25-class and China Mobile ML307 cellular
-modems: a Go daemon (`voneko serve`) that drives the modem from user space, and
-a SwiftUI front end.
+modems. Plug a modem into your Mac over USB and manage its SIMs, SMS, eSIM
+profiles, VoWiFi and incoming calls from a SwiftUI app, with a Go daemon that
+drives the modem from user space.
+
+[中文说明](README.zh-CN.md)
 
 **Voneko is an unofficial project based on
 [VoCat](https://github.com/MengMengCode/VoCat).** It is not affiliated with,
 endorsed by or supported by the Vocat Project Authors. Please don't report
 problems with Voneko to the VoCat project.
 
-> **Status:** milestone M2 of the migration plan
-> ([docs/macos/MIGRATION_PLAN.md](docs/macos/MIGRATION_PLAN.md)) is in
-> progress. The daemon serves its API on a Unix socket, discovers USB modems
-> and drives their AT and QMI channels through libusb. Cellular data, VoWiFi
-> and the privileged network helper (M3) and the SwiftUI app (M4) are not
-> implemented yet.
+## Features
+
+- **Devices**: discover USB modems, read signal and registration, switch eSIM
+  profiles, and per-device tools: modem configuration, network and carrier
+  selection, SIM settings, E911 address, an AT console and USSD.
+- **SMS**: conversations per contact, sending, unread tracking and system
+  notifications for new messages.
+- **VoWiFi**: IMS registration over an ePDG tunnel for SMS over Wi-Fi Calling,
+  with optional SOCKS5 proxies bound per profile or chosen by SIM country.
+- **Incoming calls**: per-SIM policy to log, reject, or answer and record;
+  recording works over VoWiFi and on Quectel firmware that records to module
+  storage. Optional transcription through Cloudflare Workers AI (off by
+  default). Voneko never places calls.
+- **Automatic tasks**: scheduled SMS, calls, cellular attach and public IP
+  checks to keep SIMs active.
+- **Notifications**: forward SMS and events to Telegram, email, webhooks, Bark,
+  PushPlus, WeCom, Feishu or a QQ bot.
+- **MCP**: let MCP clients such as Claude Desktop or Claude Code list devices,
+  read and send SMS, check and reconnect VoWiFi and switch eSIM profiles, with
+  a read-only option.
+- **Developer mode**: plugins that add pages and background programs, and an
+  export proxy (SOCKS5/HTTP) that sends traffic out over cellular data.
+- Menu bar status, a first-launch setup assistant, Chinese and English.
+
+## Install
+
+Download the DMG from the
+[latest release](https://github.com/qianmokano/Voneko/releases/latest), open it
+and drag Voneko to Applications. Releases are signed with Developer ID and
+notarized by Apple.
+
+**Requirements:** a Mac with Apple silicon running macOS 15 or later, and a
+supported modem connected over USB.
+
+On first launch the setup assistant turns on the background services: the
+daemon runs as a per-user LaunchAgent, and a small privileged helper handles
+the network interfaces, routes and DNS for cellular data and VoWiFi. macOS asks
+you to allow the helper under System Settings → General → Login Items &
+Extensions; without it, VoWiFi and cellular data don't work.
 
 ## Architecture
 
@@ -24,8 +60,8 @@ problems with Voneko to the VoCat project.
 | --- | --- |
 | `voneko serve` | Per-user daemon (LaunchAgent). Owns the modem USB interfaces, SQLite state, notifications, the Telegram bot and MCP. Serves the JSON API, SSE streams and MCP on `~/Library/Application Support/Voneko/run/vonekod.sock`. |
 | `voneko mcp` | stdio bridge so MCP clients (Claude Desktop, Claude Code, ...) reach the daemon's tools. |
-| Voneko.app | SwiftUI front end (planned, `macos/`). |
-| `voneko-netd` | Privileged helper for utun, routes, DNS and PF_KEY (planned). |
+| Voneko.app | SwiftUI front end (`macos/Voneko`). Registers the daemon and helper with `SMAppService`. |
+| `voneko-netd` | Privileged helper (LaunchDaemon) for utun, routes, DNS and PF_KEY. Accepts connections only from code signed like the app. |
 
 ### No login layer
 
@@ -34,10 +70,12 @@ tokens, SSO (OIDC/OAuth2) and API bearer tokens. All of that is removed. The
 daemon has **no TCP listener**: it accepts connections only on a Unix socket
 created with mode `0600` inside a `0700` directory owned by the console user,
 so only that user can reach it. Browser pages, LAN peers and other local
-accounts cannot. Database migration 31 deletes every stored credential
+accounts cannot. A Voneko database migration deletes every stored credential
 (admins, sessions, API tokens, SSO bindings and flows).
 
-## Usage
+## Command line
+
+The daemon can also run on its own, which is useful for development:
 
 ```bash
 go build -o voneko ./cmd/vocat
@@ -51,10 +89,11 @@ curl --unix-socket ~/Library/Application\ Support/Voneko/run/vonekod.sock http:/
 ### MCP
 
 The full tool set is at `/mcp` and the read-only set at `/mcp/readonly` on the
-socket. Register the stdio bridge with an MCP client:
+socket. Register the stdio bridge with an MCP client (Settings → MCP in the
+app shows the same command):
 
 ```bash
-claude mcp add voneko -- /path/to/voneko mcp
+claude mcp add voneko -- /Applications/Voneko.app/Contents/Helpers/voneko mcp
 ```
 
 Add `--read-only` to expose only read tools. `VONEKO_MCP_ENABLED=false` turns
@@ -87,16 +126,6 @@ format (`vocat-plugin.json`, `VOCAT_PLUGIN_*`), the `X-vocat-Signature` webhook
 header, the `vocat_*` metrics, and the identifiers sent to carriers for VoWiFi
 and E911.
 
-## Calls
-
-Voneko never places voice calls. For incoming calls each SIM has a policy: log
-only (the default), reject, or answer and record the caller for up to five
-minutes. Recording works over VoWiFi, and on Quectel firmware that can record
-the downlink to module storage; the upstream option of a Linux audio input
-(`arecord`) is not available on macOS. Transcription through Cloudflare Workers
-AI is off by default. Calls, recordings and these settings are on the app's
-Calls page; the policy is also in each device's SIM settings.
-
 ## Supported hardware
 
 Quectel EC20, EC25, EG25 and compatible EG600-class modules, and China Mobile
@@ -110,7 +139,19 @@ and carrier configuration.
 ```bash
 brew install libusb pkg-config
 go test ./...
+cd macos/Voneko && swift test
 ```
+
+Build the app bundle, including the daemon, the helper and libusb:
+
+```bash
+macos/scripts/build-app.sh            # debug; pass "release" for an optimized build
+open macos/Voneko/.build/Voneko.app
+```
+
+The background services need a real signing identity (Apple Development or
+Developer ID); with ad-hoc signing the helper refuses to start. See the comments
+at the top of `macos/scripts/build-app.sh` and `macos/scripts/release.sh`.
 
 Hardware tests talk to an attached EC20/EC25 and are opt-in:
 
@@ -121,7 +162,14 @@ go test -p 1 -tags hardware ./internal/usbdev ./internal/qmiproxy -run Hardware 
 Upstream's React web UI stays unmodified under [web/](web) as the reference for
 the SwiftUI port (screens, API usage, types and the en/zh dictionary). It is not
 built or embedded; see [docs/upstream-baseline.md](docs/upstream-baseline.md)
-for how the fork keeps upstream files intact.
+for how the fork keeps upstream files intact and merges upstream changes.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Please use the issue form, include
+your macOS version, modem model and firmware, and leave out phone numbers,
+IMSI/ICCID values and message contents. Report security problems privately as
+described in [SECURITY.md](SECURITY.md).
 
 ## Modifications from upstream
 
@@ -140,7 +188,8 @@ material modifications to the Software:
   credential tables.
 - Replaced the TCP listener with an owner-only Unix socket; added `voneko mcp`,
   the `/mcp/readonly` endpoint and the `/api/events` change stream.
-- Removed the GitHub self-updater and the interactive Linux service menu.
+- Removed the GitHub self-updater, the interactive Linux service menu and
+  Dependabot configuration.
 - Renamed the project to Voneko, with its own icon, bundle identifiers
   (`com.thekanojyo.voneko.*`), command name, `VONEKO_*` variables and data
   directory (`~/Library/Application Support/Voneko`).
