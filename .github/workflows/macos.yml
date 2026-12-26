@@ -8,23 +8,13 @@ on:
 permissions:
   contents: read
 
-jobs:
-  go:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Install libusb
-        run: brew install libusb pkg-config
-      - name: Vet
-        run: go vet ./...
-      - name: Test
-        run: go test ./...
-      - name: Build
-        run: go build -o voneko ./cmd/vocat
+# GitHub's macOS runners are often short. A newer push to the same branch or PR
+# cancels the run it replaces instead of leaving both waiting for machines.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
+jobs:
   swift:
     # The Liquid Glass APIs (macOS 26 SDK) must be present at compile time,
     # even though the app gates them with #available and still runs on 15.
@@ -45,9 +35,10 @@ jobs:
       - name: Test
         run: swift test
 
-  bundle:
-    # Assembles Voneko.app (ad-hoc signed: the runner has no identity) so
-    # packaging breaks show up in review.
+  go:
+    # Vets and tests the Go code, then assembles Voneko.app (ad-hoc signed: the
+    # runner has no identity) so packaging breaks show up in review. One job
+    # instead of two, so each run needs one machine fewer.
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +47,10 @@ jobs:
           go-version-file: go.mod
       - name: Install libusb
         run: brew install libusb pkg-config
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
       - name: Build Voneko.app
         run: macos/scripts/build-app.sh release
       - name: Check bundle
