@@ -403,13 +403,6 @@ func run(logger *slog.Logger, logs *loghub.Hub) error {
 	defer instanceLock.Close()
 	startupContext, cancelStartup := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancelStartup()
-	if legacyDir := legacyDataDir(cfg); legacyDir != "" {
-		legacyLock, err := adoptLegacyData(startupContext, legacyDir, cfg.DatabasePath, logger)
-		if err != nil {
-			return err
-		}
-		defer legacyLock.Close()
-	}
 	carrierProfileDir := filepath.Join(filepath.Dir(cfg.DatabasePath), "carrier-profiles.d")
 	if err := vowifi.LoadCarrierProfileDirectory(carrierProfileDir); err != nil {
 		return fmt.Errorf("load installed carrier profiles: %w", err)

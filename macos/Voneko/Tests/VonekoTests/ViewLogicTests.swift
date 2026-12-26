@@ -161,10 +161,8 @@ private func decode<T: Decodable>(_ json: String) throws -> T {
 
     @Test func blockersComeBeforeEnabling() {
         // Nothing may be registered from the disk image.
-        #expect(setup { $0.onReadOnlyVolume = true; $0.legacyRunning = true } == .needsInstall)
+        #expect(setup { $0.onReadOnlyVolume = true } == .needsInstall)
         #expect(setup { $0.onReadOnlyVolume = true; $0.online = true } == .needsInstall)
-        // Restarting the new daemon doesn't help while the old one runs.
-        #expect(setup { $0.legacyRunning = true; $0.agent = .enabled; $0.waitedLong = true } == .legacyRunning)
     }
 
     @Test func developmentBuildNeedsOnlyTheDaemon() {
@@ -174,7 +172,7 @@ private func decode<T: Decodable>(_ json: String) throws -> T {
 
     @Test func helperIsOptionalToContinue() {
         #expect(ServiceSetup.helperNeedsApproval.canContinue && ServiceSetup.helperMissing.canContinue)
-        #expect(!ServiceSetup.starting.canContinue && !ServiceSetup.legacyRunning.canContinue)
+        #expect(!ServiceSetup.starting.canContinue && !ServiceSetup.unreachable.canContinue)
     }
 
     @Test func scanSelectsTheOnlyNewModem() throws {

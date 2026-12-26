@@ -30,8 +30,6 @@ enum ServiceSetup: Equatable {
     case developer
     /// Running from the disk image.
     case needsInstall
-    /// The service from before the rename holds the modem.
-    case legacyRunning
     case notEnabled
     /// Turned off in System Settings → Login Items.
     case agentNeedsApproval
@@ -46,7 +44,6 @@ enum ServiceSetup: Equatable {
     struct Input {
         var inAppBundle = true
         var onReadOnlyVolume = false
-        var legacyRunning = false
         var agent = SMAppService.Status.notRegistered
         var helper = SMAppService.Status.notRegistered
         var online = false
@@ -62,8 +59,6 @@ enum ServiceSetup: Equatable {
             self = .needsInstall
         } else if input.online {
             self = input.helper == .requiresApproval ? .helperNeedsApproval : .helperMissing
-        } else if input.legacyRunning {
-            self = .legacyRunning
         } else if input.agent == .requiresApproval {
             self = .agentNeedsApproval
         } else if input.agent != .enabled {

@@ -110,14 +110,6 @@ both endpoints off.
 | `VONEKO_PROBE_UNKNOWN_USB` | `false` |
 | `VONEKO_CONFIG` | optional strict JSON file with the same keys (`socket_path`, `database_path`, `shutdown_timeout`, `max_request_body_bytes`, `mcp_enabled`, `probe_unknown_usb`) |
 
-### Coming from VoCat for macOS
-
-Turn off the old app's background services (VoCat → Settings → Background
-Services) and quit it before enabling Voneko's: the two can't share a modem. On
-its first start the daemon copies the database, plugins and carrier profiles
-from `~/Library/Application Support/VoCat`; the old files are left in place.
-MCP clients need to be registered again with the new command.
-
 ### Names that stay
 
 Some identifiers keep the VoCat name on purpose, for compatibility or to keep

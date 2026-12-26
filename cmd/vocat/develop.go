@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"strings"
 	"time"
 
@@ -43,18 +42,6 @@ func runDevelop(args []string, logger *slog.Logger) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-
-	// Opening the new database first would stop the daemon from adopting the
-	// data from before the rename.
-	if _, statErr := os.Stat(cfg.DatabasePath); errors.Is(statErr, os.ErrNotExist) {
-		if legacyDir := legacyDataDir(cfg); legacyDir != "" {
-			legacyLock, err := adoptLegacyData(ctx, legacyDir, cfg.DatabasePath, logger)
-			if err != nil {
-				return err
-			}
-			defer legacyLock.Close()
-		}
-	}
 
 	database, err := store.Open(ctx, cfg.DatabasePath)
 	if err != nil {

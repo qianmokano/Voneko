@@ -10,7 +10,6 @@ struct OnboardingView: View {
     @State private var step: OnboardingStep
     @State private var scan = DeviceScan()
     @State private var addedID: Device.ID?
-    @State private var legacyRunning = false
     /// The enabled daemon has had ample time to start.
     @State private var waitedLong = false
 
@@ -49,7 +48,6 @@ struct OnboardingView: View {
         ServiceSetup(.init(
             inAppBundle: services.inAppBundle,
             onReadOnlyVolume: services.onReadOnlyVolume,
-            legacyRunning: legacyRunning,
             agent: services.status(.agent),
             helper: services.status(.helper),
             online: model.connection == .online,
@@ -64,10 +62,7 @@ struct OnboardingView: View {
             switch step {
             case .services:
                 services.refresh()
-                if model.connection != .online {
-                    legacyRunning = VonekoClient.legacyServiceIsRunning()
-                    await model.refreshDevices()
-                }
+                if model.connection != .online { await model.refreshDevices() }
                 try? await Task.sleep(for: .seconds(1))
             case .device:
                 if model.devices.isEmpty, !scan.saving, scan.worthRescanning { await scan.scan(model.client) }
@@ -148,7 +143,7 @@ struct OnboardingView: View {
                 }
             }
             .disabled(services.busy)
-        case .developer, .legacyRunning, .starting:
+        case .developer, .starting:
             Button("继续") {}.disabled(true)
         case .ready:
             Button("继续") { go(.device) }
@@ -304,8 +299,6 @@ private struct ServicesPage: View {
             note("后台服务只能在 Voneko.app 中注册。当前是开发版本，请手动运行 voneko serve。", .neutral)
         case .needsInstall:
             note("请先把 Voneko 拖到“应用程序”文件夹，退出当前的 Voneko，再从那里打开。直接从磁盘映像运行时，后台服务无法保留。", .warning)
-        case .legacyRunning:
-            note("旧版 VoCat 服务仍在运行，两者不能同时使用模组。请在 VoCat 的“设置 → 后台服务”中停用它并退出 VoCat，这里会自动继续。原有数据会自动复制过来。", .warning)
         case .notEnabled:
             note("启用时，macOS 会请你在系统设置中允许网络助手。", .neutral)
         case .agentNeedsApproval:

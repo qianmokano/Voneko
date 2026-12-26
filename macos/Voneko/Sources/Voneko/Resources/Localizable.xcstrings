@@ -4152,26 +4152,6 @@
         }
       }
     },
-    "旧版 VoCat 服务仍在运行，两者不能同时使用模组。请在 VoCat 的“设置 → 后台服务”中停用它并退出 VoCat，然后重试。原有数据会自动复制过来。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The old VoCat service is still running, and the two can't share a modem. Turn it off in VoCat under Settings → Background Services, quit VoCat, then try again. Your data will be copied over automatically."
-          }
-        }
-      }
-    },
-    "旧版 VoCat 服务仍在运行，两者不能同时使用模组。请在 VoCat 的“设置 → 后台服务”中停用它并退出 VoCat，这里会自动继续。原有数据会自动复制过来。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The old VoCat service is still running, and the two can't share a modem. Turn it off in VoCat under Settings → Background Services and quit VoCat; setup then continues here. Your data will be copied over automatically."
-          }
-        }
-      }
-    },
     "时区": {
       "localizations": {
         "en": {
