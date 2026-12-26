@@ -1,5 +1,11 @@
 # VoCat → 原生 macOS App 迁移计划
 
+> [!NOTE]
+> **历史文档，不再维护。** 这是 2026 年 11 月迁移开始前的计划，记录当时的决策和理由。
+> 之后的实现与它有出入：项目已改名为 Voneko（标识 `com.thekanojyo.voneko.*`、命令 `voneko`），
+> 用 SwiftPM 而不是 XcodeGen，没有使用 Sparkle，upstream 文件的处理方式也改了。
+> 现状以 [README](../../README.md) 和 [upstream-baseline.md](../upstream-baseline.md) 为准。
+
 ## Context
 
 目标：把 VoCat（Go 后端 + React Web 前端，原本部署在 Linux/systemd）做成 **只支持 macOS** 的原生 App，放在一个新的私有 GitHub 仓库里。具体要求：

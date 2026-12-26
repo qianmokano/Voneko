@@ -67,17 +67,6 @@ public final class VonekoClient: Sendable {
         self.timeout = timeout
     }
 
-    /// Whether the service from before the rename to Voneko (VoCat) still runs.
-    /// vonekod won't start next to it: both would claim the same modem.
-    public static func legacyServiceIsRunning(
-        socketPath: String = URL.applicationSupportDirectory
-            .appending(path: "VoCat/run/vocatd.sock").path(percentEncoded: false)
-    ) -> Bool {
-        guard let socket = try? UnixSocket(path: socketPath, timeout: 1) else { return false }
-        socket.close()
-        return true
-    }
-
     /// `$VONEKO_SOCKET`, else `~/Library/Application Support/Voneko/run/vonekod.sock`.
     public static func defaultSocketPath() -> String {
         if let override = ProcessInfo.processInfo.environment["VONEKO_SOCKET"], !override.isEmpty {

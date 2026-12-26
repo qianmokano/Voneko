@@ -179,16 +179,13 @@ struct DaemonUnavailableView: View {
     @Environment(BackgroundServices.self) private var services
     let socketPath: String
     var detail: String?
-    @State private var legacyRunning = VonekoClient.legacyServiceIsRunning()
 
     var body: some View {
         ContentUnavailableView {
             Label("Voneko 服务未运行", systemImage: "bolt.horizontal.circle")
         } description: {
             VStack(spacing: 6) {
-                if legacyRunning {
-                    Text("旧版 VoCat 服务仍在运行，两者不能同时使用模组。请在 VoCat 的“设置 → 后台服务”中停用它并退出 VoCat，然后重试。原有数据会自动复制过来。")
-                } else if services.inAppBundle && services.status(.agent) != .enabled {
+                if services.inAppBundle && services.status(.agent) != .enabled {
                     Text("Voneko 服务还没有启用。启用后它会在登录时自动运行，关闭窗口后继续收发短信。")
                 } else if services.needsApproval {
                     Text("网络助手正在等待你在系统设置中批准。")
@@ -215,7 +212,7 @@ struct DaemonUnavailableView: View {
                     if services.needsApproval {
                         Button("打开系统设置") { services.openLoginItems() }
                     }
-                } else if services.inAppBundle && !legacyRunning {
+                } else if services.inAppBundle {
                     Button("重新启动服务") {
                         Task {
                             await services.restart(.agent)
@@ -228,7 +225,6 @@ struct DaemonUnavailableView: View {
                 }
                 Button("重试") {
                     services.refresh()
-                    legacyRunning = VonekoClient.legacyServiceIsRunning()
                     Task { await model.refreshDevices() }
                 }
                 .vonekoButton(prominent: !services.inAppBundle || services.allEnabled)

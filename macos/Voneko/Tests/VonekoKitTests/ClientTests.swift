@@ -134,7 +134,7 @@ final class TestSocketServer: @unchecked Sendable {
     func stop() {
         lock.withLock { stopped = true }
         // Wake accept() with one last connection.
-        _ = VonekoClient.legacyServiceIsRunning(socketPath: path)
+        (try? UnixSocket(path: path, timeout: 1))?.close()
         unlink(path)
     }
 }
@@ -149,13 +149,6 @@ final class TestSocketServer: @unchecked Sendable {
         defer { server.stop() }
         let info = try await VonekoClient(socketPath: server.path).systemInfo()
         #expect(info.version == "GET /api/system/info HTTP/1.1")
-    }
-
-    @Test func detectsTheServiceFromBeforeTheRename() throws {
-        let server = try TestSocketServer { _, _ in }
-        defer { server.stop() }
-        #expect(VonekoClient.legacyServiceIsRunning(socketPath: server.path))
-        #expect(!VonekoClient.legacyServiceIsRunning(socketPath: "/tmp/vonekokit-missing.sock"))
     }
 
     @Test func missingSocketMeansDaemonUnavailable() async {
